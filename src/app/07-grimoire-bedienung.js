@@ -183,6 +183,7 @@
     $$("[data-seatmodal]").forEach(b => b.addEventListener("click", () => seatModal(+b.dataset.seatmodal)));
     $$("[data-gview]").forEach(b => b.addEventListener("click", () => { game.circle = b.dataset.gview === "circle"; game.fullList = b.dataset.gview === "full"; save(); renderSL(); }));
     $("#settingsbtn") && $("#settingsbtn").addEventListener("click", settingsModal);
+    $("#tvbtn") && $("#tvbtn").addEventListener("click", tvDialog);
     bindTimer();
     $("#musictoggle") && $("#musictoggle").addEventListener("change", e => { Mood.toggle(e.target.checked); });
     $$("[data-mad]").forEach(b => b.addEventListener("click", () => madnessDialog(+b.dataset.mad)));

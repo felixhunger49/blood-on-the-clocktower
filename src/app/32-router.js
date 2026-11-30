@@ -8,6 +8,12 @@
       store.set("botc.pendingJoin", pendingJoin);
       history.replaceState(null, "", "#/rolle");
     }
+    if (h.startsWith("#tv=")) {
+      tvCode = h.slice(4).toUpperCase().replace(/[^A-Z0-9]/g, "");
+      store.set("botc.tv", tvCode);
+      history.replaceState(null, "", "#/tv");
+      tvConnect();
+    }
     if (h.startsWith("#k=")) {
       const info = decodeLink(h.slice(3));
       if (info) store.set("botc.myrole", info);
@@ -17,6 +23,13 @@
     const tab = (location.hash.match(/^#\/(\w+)/) || [])[1] || (store.get("botc.myrole", null) ? "rolle" : "anleitung");
     $$(".tabbar a").forEach(a => a.classList.toggle("active", a.dataset.tab === tab));
     closeModal();
+    if (tab === "tv") {
+      if (!tvCode) tvCode = store.get("botc.tv", null);
+      if (!tvCode) { location.hash = "#/anleitung"; return; }
+      if (!tvUnsub) tvConnect();
+      renderTV(); return;
+    }
+    document.body.classList.remove("tvmode");
     if (tab === "sl") renderSL();
     else if (tab === "rollen") renderLex();
     else if (tab === "anleitung") renderGuide();

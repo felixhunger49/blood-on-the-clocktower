@@ -24,4 +24,4 @@ Darum dürfen Namen auf oberster Ebene (2 Leerzeichen eingerückt) im ganzen Cod
 | 12–18 | Marker & Sitzkreis, Timer, Notizen, Spielverlauf & Rückblick, Statistik, Musik, Testrunde mit Bots |
 | 19–21 | Rollenliste, Balance & Setup-Bewertung, Homebrew-Editor & Skript-Import |
 | 22–27 | Nacht: Tötungen & Schutz, Nachtaktionen (Spielleiter/Handy), Info-Rollen, Info-Vorschläge, Spion-Grimoire |
-| 28–33 | Lexikon, Anleitung, Online-Modus (Spielleiter/Spieler), Router, Bildschirm wach halten & Start |
+| 28–33 | Lexikon, Anleitung, Online-Modus (Spielleiter/Spieler), 31a Marktplatz für den großen Bildschirm, Router, Bildschirm wach halten & Start |

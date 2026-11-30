@@ -192,6 +192,16 @@
       pv: !!game.phoneVote && game.phase === "day",
       vote: game.phoneVote && game.vote ? { by: game.vote.by, on: game.vote.on, hands: game.vote.hands } : null,
       nomd: game.phoneVote ? (today().noms || []).map(n => n.by) : [],
+      tv: game.phase === "day" ? (() => {
+        const d = today(), b = block(d);
+        return {
+          need: votesNeeded(),
+          vote: game.vote ? { by: game.vote.by, on: game.vote.on, hands: game.vote.hands || [] } : null,
+          noms: (d.noms || []).map(n => ({ by: n.by, on: n.on, c: n.virgin ? null : (n.hands || []).length })),
+          exec: d.exec ? (d.exec === "none" ? "none" : d.exec.seat) : null,
+          block: b ? { on: b.on, tie: !!b.tie } : null
+        };
+      })() : null,
       winner: w ? {
         team: w.team, reason: w.reason, nights: game.nightNo,
         reveal: game.seats.map(s => ({ n: s.name, r: s.role, s: shownRole(s.role), good: seatGood(s), a: !!s.alive })),

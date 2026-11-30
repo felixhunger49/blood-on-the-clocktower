@@ -110,6 +110,7 @@
     const head = `<section class="panel ghead">
         <div class="ghead-row"><h2>${isDay ? `☀️ Tag ${game.nightNo}` : first ? "🌙 Erste Nacht" : `🌑 Nacht ${game.nightNo}`}</h2>
           <div class="row wrap"><button class="btn sm" id="undobtn" ${undoStack.length ? "" : `disabled title="Noch nichts zum Zurücknehmen"`}>↩️ Rückgängig${undoStack.length ? ` <small>(${undoStack.length})</small>` : ""}</button><button class="btn sm" id="savegame">💾 Spielstand</button><button class="btn sm" id="settingsbtn">⚙️ Einstellungen</button></div></div>
+        ${game.online ? `<div class="row wrap"><button class="btn sm" id="tvbtn">📺 Marktplatz auf großem Bildschirm</button></div>` : ""}
         <p class="small">${game.online ? `${netDot()} Online-Spiel ${esc(game.online.code)} · ` : ""}${alive} von ${playerSeats().length} Spielern leben · Für eine Hinrichtung nötig: <b>${needed}</b> Stimmen</p>
         ${pro ? "" : `<p class="beginner">👉 ${isDay
           ? "Tag: Lass die Spieler reden (Timer unten). Danach nominieren und abstimmen – zum Schluss „Nacht beginnen“."

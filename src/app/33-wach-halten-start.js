@@ -6,7 +6,7 @@
   let wakeLock = null;
   async function keepAwake() {
     if (!("wakeLock" in navigator)) return;
-    const want = !!(store.get("botc.online", null) || game.online);
+    const want = !!(store.get("botc.online", null) || game.online || tvCode);
     if (want && !wakeLock && document.visibilityState === "visible") {
       try {
         const lock = await navigator.wakeLock.request("screen");

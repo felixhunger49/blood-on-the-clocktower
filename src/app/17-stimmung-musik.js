@@ -3,6 +3,7 @@
   // =====================================================================
   // Phase für das Aussehen: Spielleiter nimmt sein Spiel, Spieler den Stand aus dem Online-Spiel
   function currentPhase() {
+    if (tvCode && tvState) return tvState.started ? tvState.phase || "night" : "night";
     if (game.seats.length && game.step === "grim") return game.phase || "night";
     if (store.get("botc.online", null) && pubState && pubState.started) return pubState.phase || "night";
     return "night";
