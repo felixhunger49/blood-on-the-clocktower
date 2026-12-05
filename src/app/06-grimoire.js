@@ -33,7 +33,7 @@
     const steps = [];
     night.forEach(id => {
       if (NIGHT_STEPS[id]) {
-        if ((id === "minioninfo" || id === "demoninfo") && playerSeats().length < 7) return;
+        if ((id === "minioninfo" || id === "demoninfo") && !evilInfoAllowed()) return;
         if (!NIGHT_STEPS[id][key]) return;
         if ((id === "minioninfo" || id === "demoninfo") && poppyBlocks()) { steps.push({ id, name: NIGHT_STEPS[id].de, text: "", who: "", inactive: true, mark: "🌺", why: "🌺 Der Mohnbauer lebt – Schergen und Dämon erfahren nichts voneinander (auch keine Bluffs)." }); return; }
         const ev = evilTeam();
@@ -127,7 +127,7 @@
         ${view === "circle" ? circleHtml() : view === "full" ? `<div class="gseats">${seats}</div>` : `<div class="glines">${lines}</div>`}
         ${view === "full" ? "" : `<p class="small center">Spieler antippen: lebt/tot, Marker, Notiz, Rolle ändern …</p>`}
         <div class="box"><h4>Bluffs</h4><p>${game.bluffs.map(id => roleChip(id)).join(" ")}</p></div>
-        ${(game.fabled || []).length ? `<div class="box"><h4>Fabelwesen (öffentlich ansagen)</h4>${game.fabled.map(id => `<p>${roleChip(id)} ${esc(ROLE_BY_ID[id].a)}</p>`).join("")}</div>` : ""}
+        ${fabledBoxHtml()}
         ${jinxPlayHtml()}
         ${pro ? balanceNowHtml() : ""}
       </section>`;
@@ -137,7 +137,7 @@
           <li class="${s.inactive ? "inactive" : done.includes(s.id) ? "done" : ""} ${s.t ? "t-" + s.t + "-border" : ""}" data-step-id="${s.id}">
             <div class="ns-head">${s.inactive ? `<span class="dead-mark">${s.mark}</span>` : `<input type="checkbox" ${done.includes(s.id) ? "checked" : ""}>`}<b>${esc(s.name)}</b>${s.who ? `<span class="who">${s.who}</span>` : ""}</div>
             <p>${s.inactive ? s.why : esc(s.text)}</p>
-            ${s.inactive || !ROLE_BY_ID[s.id] ? "" : jinxNotesHtml(s.id)}
+            ${s.inactive || !ROLE_BY_ID[s.id] ? "" : jinxNotesHtml(s.id) + fabledStepNote(s.id)}
             ${s.id === "yaggababble" && !s.inactive ? yaggaStepHtml() : ""}
             ${s.id === "gossip" && !s.inactive ? gossipStepHtml() : ""}
             ${s.id === "mezepheles" && !s.inactive ? mezStepHtml() : ""}

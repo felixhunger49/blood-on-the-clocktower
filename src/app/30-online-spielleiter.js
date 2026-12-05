@@ -186,6 +186,7 @@
       ed: game.edition,
       scn: game.edition === "custom" ? game.scriptName || "" : "",
       fabled: game.fabled || [],
+      fabx: fabledPublic(),
       timer: game.timer ? { running: !!game.timer.running, end: game.timer.end || 0, left: game.timer.left || 0, label: game.timer.label || "", endMsg: game.timer.endMsg || "" } : null,
       started: game.seats.length > 0 && game.step !== "setup",
       seats: game.seats.map(s => ({ n: s.name, a: !!s.alive, g: !!s.ghost || !!s.banshee, t: !!s.trav, bs: !!s.banshee })),

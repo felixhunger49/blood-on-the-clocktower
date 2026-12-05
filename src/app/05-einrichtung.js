@@ -98,7 +98,7 @@
   const setupLine = n => { const c = SETUP_COUNTS[n]; return `${c[0]} Dorfbewohner · ${c[1]} Außenseiter · ${c[2]} Schergen · ${c[3]} Dämon`; };
 
   function slRoles() {
-    const exp = expected(), c = counts();
+    const exp = sentinelExpected(expected()), c = counts();
     const fmt = arr => Array.isArray(arr) ? arr.join(" oder ") : arr;
     const ok = (team) => Array.isArray(exp[team]) ? exp[team].includes(c[team]) : exp[team] === c[team];
     const teamBlock = team => {
@@ -182,7 +182,7 @@
 
   function slAssign() {
     const ps = game.seats;
-    const allowEvil = playerSeats().length >= 7;
+    const allowEvil = evilInfoAllowed();
     const rows = ps.map((s, i) => {
       const r = ROLE_BY_ID[s.role];
       const shown = shownRole(s.role);

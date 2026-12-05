@@ -99,7 +99,7 @@
     day.noms.push({ by, on, count: 0, needed: votesNeeded(), hands: [], virgin: true });
     day.exec = { seat: by, name: n.name };
     hist(`👰 ${n.name} hat die Jungfrau ${v.name} nominiert und wird sofort hingerichtet!`, "day");
-    const rule = deathRule(n);
+    const rule = execRule(n);
     applyDeath(n, rule);
     if (n.alive) day.exec.survived = true;
     saintCheck(n);

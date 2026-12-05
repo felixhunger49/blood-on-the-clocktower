@@ -175,6 +175,7 @@
   }
   function deathRule(x) {
     if (teaProtects(x)) return { dies: false, why: "🫖 Teedame – ihre beiden guten Nachbarn können nicht sterben" };
+    if (stormSafe(x)) return { dies: false, why: "⛈️ Sturmfänger – kann nur durch Hinrichtung sterben" };
     if (impaired(x)) return null;
     if (x.role === "sailor") return { dies: false, why: "⚓ Seemann – kann nicht sterben, solange er nüchtern ist" };
     if (x.role === "vizier" && game.phase === "day") return { dies: false, why: "👳 Wesir – kann tagsüber nicht sterben" };
@@ -511,6 +512,7 @@
     game.asks = {};
     game.wakes = {};
     game.dawn = { n, died };
+    fabledDayStart();
     hist(`☀️ Tag ${n} beginnt – ${died.length ? "gestorben: " + died.join(", ") : "niemand ist gestorben"}`, "day");
     save(); renderSL();
     window.scrollTo({ top: 0, behavior: "smooth" });

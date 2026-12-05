@@ -709,3 +709,9 @@ body.tvmode main, body.tvmode #view { max-width: none; padding: 0; margin: 0; }
 .tv-reveal .al-good { border-color: var(--good); } .tv-reveal .al-evil { border-color: var(--evil); }
 .tv-reveal .dead { opacity: .6; }
 .tvlink { word-break: break-all; font-size: .8rem; }
+/* ===== Legenden ===== */
+.fabbox .fabitem { border-top: 1px solid var(--line); padding: .4rem 0; }
+.fabbox .fabitem:first-of-type { border-top: 0; }
+.fabbox .fabitem > p:first-child { margin: 0 0 .3rem; }
+.fabchk { display: flex; gap: .4rem; align-items: center; font-size: .85rem; }
+.tv-fab { font-size: 2vmin; }

@@ -214,7 +214,7 @@
       if (s.role === "saint") msg += "\n\n⚠️ Das ist der HEILIGE – wird er hingerichtet, gewinnt Böse!";
       const da = game.seats.find(y => y.role === "devilsadvocate" && y.alive);
       const rule = !s.alive ? null : (s.marks || []).includes("survives") && da && !impaired(da)
-        ? { dies: false, why: "⚖️ Advokat des Teufels – überlebt diese Hinrichtung" } : deathRule(s);
+        ? { dies: false, why: "⚖️ Advokat des Teufels – überlebt diese Hinrichtung" } : execRule(s);
       if (rule) msg += `\n\n${rule.why}.`;
       if (s.role === "psychopath" && !impaired(s)) msg += "\n\n🪓 Psychopath: Er stirbt nur, wenn er Schere-Stein-Papier gegen den Nominierenden verliert.";
       else if (["pacifist", "tealady", "devilsadvocate"].some(id => game.seats.some(x => x.role === id)) || (s.marks || []).includes("survives"))

@@ -20,7 +20,7 @@ Darum dürfen Namen auf oberster Ebene (2 Leerzeichen eingerückt) im ganzen Cod
 |---|---|
 | 00–03 | Grundfunktionen, Startbildschirm, Rollen-Auswahl und Rollenkarte der Spieler |
 | 04–07 | Spielleiter: Spielstand & Rückgängig, Einrichtung (Schritt 1–3), Grimoire, Knöpfe |
-| 08–11 | Tag: Sonderregeln (Heiliger, Jungfrau, Dämonenjäger, Kannibale …), Yaggababble/Mezepheles/Ojo, Hinrichtungs-Regeln, Nominieren & Abstimmen |
+| 08–11 | Tag: Sonderregeln (Heiliger, Jungfrau, Dämonenjäger, Kannibale …), Yaggababble/Mezepheles/Ojo, 09a Legenden (Fabelwesen), Hinrichtungs-Regeln, Nominieren & Abstimmen |
 | 12–18 | Marker & Sitzkreis, Timer, Notizen, Spielverlauf & Rückblick, Statistik, Musik, Testrunde mit Bots |
 | 19–21 | Rollenliste, Balance & Setup-Bewertung, Homebrew-Editor & Skript-Import |
 | 22–27 | Nacht: Tötungen & Schutz, Nachtaktionen (Spielleiter/Handy), Info-Rollen, Info-Vorschläge, Spion-Grimoire |

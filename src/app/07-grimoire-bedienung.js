@@ -185,6 +185,7 @@
     $("#settingsbtn") && $("#settingsbtn").addEventListener("click", settingsModal);
     $("#tvbtn") && $("#tvbtn").addEventListener("click", tvDialog);
     bindTimer();
+    bindFabled();
     $("#musictoggle") && $("#musictoggle").addEventListener("change", e => { Mood.toggle(e.target.checked); });
     $$("[data-mad]").forEach(b => b.addEventListener("click", () => madnessDialog(+b.dataset.mad)));
     $$("[data-win]").forEach(b => b.addEventListener("click", () => {

@@ -208,6 +208,7 @@
     // Xaan: X = Anzahl der Außenseiter beim Spielstart
     game.xaanX = game.seats.some(x => x.role === "xaan") ? game.seats.filter(x => !x.trav && ROLE_BY_ID[x.role].t === "outsider").length : null;
     game.mez = null;
+    fabledGameStart();
     nightStartEffects();
     game.seats.filter(x => x.role === "damsel" && (x.marks || []).includes("poison")).forEach(x => hist(`🔗 Jinx: ${x.name} (Jungfer) ist vergiftet, weil ${game.seats.some(y => y.role === "spy") ? "der Spion" : "die Witwe"} im Spiel ist`, "night"));
     game.statsId = null;
@@ -263,7 +264,7 @@
     }
     if (poppyBlocks()) return undefined;
     const tt = ROLE_BY_ID[seat.role].t;
-    const allowed = (game.evilInfo && playerSeats().length >= 7) || (tt === "minion" ? sent.minion : sent.demon);
+    const allowed = (game.evilInfo && evilInfoAllowed()) || (tt === "minion" ? sent.minion : sent.demon);
     if (!allowed) return undefined;
     const ps = playerSeats();
     const t = ROLE_BY_ID[seat.role].t;

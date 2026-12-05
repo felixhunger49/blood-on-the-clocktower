@@ -71,7 +71,9 @@
         ${died ? `<span>🌅 Heute Nacht ${died.length ? `gestorben: <b>${died.map(x => esc(String(x).replace(/^🤖\s*/, ""))).join(", ")}</b>` : "ist <b>niemand</b> gestorben"}</span>` : ""}
         ${(tv.noms || []).length ? `<span>Nominierungen heute: ${tv.noms.map(x => `${nm(x.by)} → ${nm(x.on)}${x.c !== null && x.c !== undefined ? ` (✋${x.c})` : ""}`).join(" · ")}</span>` : ""}
       </div>` : "";
-    return bar + tvCircle(v) + foot;
+    const fabs = (v.fabled || []).length ? `<div class="tv-foot tv-fab">✨ ${v.fabled.map(id => `<b>${(ROLE_BY_ID[id] || {}).ic || ""} ${esc(roleName(id))}</b>`).join(" · ")}
+        ${v.fabx && v.fabx.revo ? `<span>🤝 ${nm(v.fabx.revo[0])} und ${nm(v.fabx.revo[1])} sind im selben Team</span>` : ""}</div>` : "";
+    return bar + tvCircle(v) + foot + fabs;
   }
   function renderTV() {
     document.body.classList.add("tvmode");
