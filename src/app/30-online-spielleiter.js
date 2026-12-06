@@ -197,7 +197,7 @@
         const d = today(), b = block(d);
         return {
           need: votesNeeded(),
-          vote: game.vote ? { by: game.vote.by, on: game.vote.on, hands: game.vote.hands || [] } : null,
+          vote: game.vote ? { by: game.vote.by, on: game.vote.on, hands: game.vote.hands || [], ...(lor("bigwig") && game.vote.wig !== undefined && game.vote.wig !== null ? { wig: game.vote.wig } : {}) } : null,
           noms: (d.noms || []).map(n => ({ by: n.by, on: n.on, c: n.virgin ? null : (n.hands || []).length })),
           exec: d.exec ? (d.exec === "none" ? "none" : d.exec.seat) : null,
           block: b ? { on: b.on, tie: !!b.tie } : null

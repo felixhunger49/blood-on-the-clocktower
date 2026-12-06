@@ -12,6 +12,7 @@
   };
 
   function pickerHtml(mine) {
+    if (mine.tor) return "";
     const cfg = PICKERS[mine.r];
     if (!cfg) return "";
     const ed = mine.sc ? "custom" : ROLE_BY_ID[mine.r].ed;

@@ -138,6 +138,7 @@
         <div class="row wrap"><button class="btn primary" id="auto">🎲 Zufällig auswählen</button><button class="btn" id="autobal">⚖️ Ausgewogen vorschlagen</button><button class="btn" id="clear">Auswahl leeren</button></div>
         ${warn}
         ${extra}
+        ${popeSetupHtml()}
         ${["townsfolk", "outsider", "minion", "demon"].map(teamBlock).join("")}
         <details class="fabledpick" ${(game.fabled || []).length ? "open" : ""}><summary><h3 class="team-h t-fabled-text">✨ Legenden <span class="small">(optional – Sonderregeln, alle wissen davon)</span></h3></summary>
           ${fabledSuggestHtml()}

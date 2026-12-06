@@ -28,7 +28,7 @@
     const role = ROLE_BY_ID[wk.step];
     openModal(`<div class="nightshow wakeshow" data-id="${esc(wk.id)}">
         <p class="ns-label">👁️ Du bist wach</p>
-        <h2>${role ? role.ic + " " + esc(role.de) : ""}</h2>
+        <h2>${role && !mine.tor ? role.ic + " " + esc(role.de) : ""}</h2>
         ${(wk.r || []).map(id => { const r = ROLE_BY_ID[id]; return r ? `<div class="ns-bluff t-${r.t}"><b>${r.ic} ${esc(r.de)}</b><small>${esc(r.a)}</small></div>` : ""; }).join("")}
         ${wk.t ? `<p class="ns-text">${esc(wk.t)}</p>` : ""}
         ${["spy", "widow"].includes(wk.step) && mine.g ? grimBox(mine.g) : ""}
@@ -73,7 +73,7 @@
     }
     openModal(`<div class="nightshow nightact">
         <p class="ns-label">🌙 Nacht</p>
-        <h2>${q.sleep ? "Schein-Auswahl" : q.amn ? "❓ Deine Fähigkeit" : esc(roleName(q.step))}</h2>
+        <h2>${q.sleep ? "Schein-Auswahl" : q.amn || mine.tor ? "❓ Deine Fähigkeit" : esc(roleName(q.step))}</h2>
         <p class="ns-hint">${esc(def.text || "")}</p>
         ${def.n ? `<div class="pickgrid">${list.map(x => `<button class="pickbtn ${x.a ? "" : "dead"}" data-pk="${x.k}">${esc(x.n)}${x.a ? "" : " 💀"}</button>`).join("")}</div>
           <p class="small" id="pkcount">0 von ${def.n} gewählt</p>` : ""}

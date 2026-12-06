@@ -53,11 +53,11 @@
   // Sturmfänger: Die genannte gute Rolle kann nur durch Hinrichtung sterben
   let execDeath = false;
   const stormSafe = x => fab("stormcatcher") && fabState().storm && x.role === fabState().storm && !execDeath;
-  function execRule(x) { execDeath = true; try { return deathRule(x); } finally { execDeath = false; } }
+  function execRule(x) { execDeath = true; try { return ventRule(x) || deathRule(x); } finally { execDeath = false; } }
   const stormHolder = () => fab("stormcatcher") && fabState().storm ? game.seats.find(s => s.role === fabState().storm) : null;
 
   // Spielzeugmacher: Böse bekommen ihre Start-Infos auch unter 7 Spielern
-  const evilInfoAllowed = () => playerSeats().length >= 7 || fab("toymaker");
+  const evilInfoAllowed = () => (playerSeats().length >= 7 || fab("toymaker")) && !lor("tor");
 
   // Wächter: ein Außenseiter mehr oder weniger ist erlaubt
   function sentinelExpected(exp) {
@@ -190,6 +190,7 @@
           st = l.length ? `${l.length} Jinx${l.length === 1 ? "" : "es"} – alle sehen sie` : "keine Jinxes";
           x = l.map(j => `<p class="small"><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("");
         }
+        if (id.startsWith("l_")) ({ st, x, need } = loricRow(k));
         if (k === "stormcatcher") {
           const holder = stormHolder();
           need = !f.storm;
@@ -214,12 +215,13 @@
   }
   // Schritt 3 (Verteilen): Revolutionär-Paar und Sturmfänger-Rolle festlegen, bevor jemand seine Rolle sieht
   function fabledAssignHtml() {
-    if (!fab("revolutionary") && !fab("stormcatcher")) return "";
+    if (!fab("revolutionary") && !fab("stormcatcher") && !lor("tor")) return "";
     const f = fabState(), S = game.seats;
     const pair = f.revo, clash = pair && S[pair[0]] && S[pair[1]] && seatGood(S[pair[0]]) !== seatGood(S[pair[1]]);
     return `<div class="box fabassign"><h4>✨ Legenden vorbereiten</h4>
       ${fab("revolutionary") ? `${revoSelHtml()}<p class="small">Die App tauscht Rollen, damit die beiden im selben Team sind.${clash ? " ⚠️ Gerade passt es nicht – wähle neu oder mische neu." : ""}</p>` : ""}
-      ${fab("stormcatcher") ? stormSelHtml() : ""}</div>`;
+      ${fab("stormcatcher") ? stormSelHtml() : ""}
+      ${lor("tor") ? `<p class="warnmsg">🌫️ Tor: Zeig keine QR-Codes, Links oder Codes und gib das Handy nicht herum – das verrät die Rolle. Online sehen die Spieler ihre Rolle nicht.</p>` : ""}</div>`;
   }
 
   // Aktionen am Tag – im Bereich „Nominieren & Abstimmen“
@@ -237,6 +239,7 @@
       const free = alive.filter(i => !(f.doom || []).includes(i));
       if (alive.length >= 4 && free.length) h += `<span class="row nowrap"><select id="doomby">${free.map(i => `<option value="${i}">${esc(S[i].name)}</option>`).join("")}</select><button class="btn sm danger" data-fabgo="doomsayer">☠️ ruft den Unheilsprophet</button></span>`;
     }
+    h += loricDayHtml();
     if (fab("duchess")) {
       const vis = d.duchess || [];
       h += `<div class="fabduch"><span class="small">💎 Besuchen heute die Herzogin (bis 3):</span><div class="chips">${alive.map(i => `<button class="chip ${vis.includes(i) ? "on" : ""}" data-duch="${i}">${esc(S[i].name)}</button>`).join("")}</div></div>`;
@@ -275,6 +278,7 @@
       if (k === "doomno") { f.req = null; save(); renderSL(); }
       if (k === "fiddler") fiddleDialog();
     }));
+    bindLorics();
   }
   function duchToggle(i) {
     const d = today(), v = d.duchess || [];
@@ -356,6 +360,7 @@
     const f = game.fab || {};
     const out = {};
     if (fab("revolutionary") && f.revo) out.revo = f.revo;
+    if (lor("godofug") && f.ug !== undefined && f.ug !== null) out.ug = f.ug;
     if (fab("djinn")) out.jinx = djinnJinxes().map(j => [j[0], j[1], j[2]]);
     if (game.phase === "day" && game.days && game.seats.length) {
       // Firebase speichert keine leeren Listen – darum zusätzlich ein Schalter
@@ -372,6 +377,8 @@
       ${p.fabled.map(id => `<p><b>${(ROLE_BY_ID[id] || {}).ic || ""} ${esc(roleName(id))}:</b> ${esc(ROLE_BY_ID[id] ? ROLE_BY_ID[id].a : "")}${FAB_PLAYER[id] ? `<br><span class="small">👉 ${esc(FAB_PLAYER[id])}</span>` : ""}</p>`).join("")}
       ${(x.jinx || []).length ? `<p class="small"><b>🧞 Jinxes dieser Rollenliste:</b></p>${x.jinx.map(j => `<p class="small"><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("")}` : ""}
     </details>`;
+    if (x.ug !== undefined && x.ug !== null) h += `<p class="small">🎩 Ug-Hut trägt <b>${esc(nameOf(x.ug))}</b> – nur einsilbige Wörter, stimmt doppelt.</p>`;
+    if (p.tv && p.tv.vote && p.tv.vote.wig !== undefined && p.tv.vote.wig !== null) h += `<p class="small">🎤 Big Wig: Gerade darf nur <b>${esc(nameOf(p.tv.vote.wig))}</b> sprechen.</p>`;
     if (x.revo) h += `<p class="small">🤝 Revolutionär: <b>${esc(nameOf(x.revo[0]))}</b> und <b>${esc(nameOf(x.revo[1]))}</b> sind im selben Team.</p>`;
     return h;
   }

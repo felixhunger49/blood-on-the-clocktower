@@ -93,9 +93,10 @@
       if ($(".sleepshow") && (info.q || info.wk)) closeModal();
       nightOverlay();
       const newInfo = JSON.stringify((old && old.i) || []) !== JSON.stringify(info.i || []) && (info.i || []).length > ((old && old.i) || []).length;
-      const changed = !old || newInfo || old.r !== info.r || old.a !== info.a || old.m !== info.m || JSON.stringify(old.x) !== JSON.stringify(info.x) || JSON.stringify(old.g || null) !== JSON.stringify(info.g || null);
+      const changed = !old || newInfo || old.r !== info.r || old.a !== info.a || !!old.tor !== !!info.tor || old.m !== info.m || JSON.stringify(old.x) !== JSON.stringify(info.x) || JSON.stringify(old.g || null) !== JSON.stringify(info.g || null);
       if (changed) {
-        if (info.x && JSON.stringify((old && old.x) || null) !== JSON.stringify(info.x) && old) notice("🤫 Geheime Info deines Teams – schau auf deine Rollenkarte.");
+        if (old && old.tor && !info.tor) notice("🌫️ Du bist gestorben – jetzt erfährst du deine Rolle. Schau auf deine Karte!");
+        else if (info.x && JSON.stringify((old && old.x) || null) !== JSON.stringify(info.x) && old) notice("🤫 Geheime Info deines Teams – schau auf deine Rollenkarte.");
         else if (newInfo && old && !info.wk) notice("🌙 Neue Info vom Spielleiter – schau auf deine Rollenkarte.");
         else if (info.g && old && !info.wk && JSON.stringify(old.g || null) !== JSON.stringify(info.g)) notice("📖 Das Grimoire ist da – schau auf deine Rollenkarte.");
         else if (info.m && (!old || old.m !== info.m)) notice("😵 Du bist verrückt! Schau auf deine Rollenkarte, welche Rolle du am Tag behaupten musst.");

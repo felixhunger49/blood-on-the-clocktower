@@ -31,9 +31,10 @@
     return `<div class="tvcircle" style="--d:${d}">${S.map((x, i) => {
       const a = (i / n) * 2 * Math.PI, up = nv && (nv.hands || []).includes(i);
       const cls = [x.a ? "" : "dead", up ? "up" : "", nv && nv.on === i ? "nominee" : "", nv && nv.by === i ? "nominator" : "", x.t ? "trav" : ""].join(" ");
+      const ug = v.fabx && v.fabx.ug === i, wig = nv && nv.wig === i;
       return `<div class="tvseat ${cls}" style="left:${50 + 41 * Math.sin(a)}%;top:${50 - 41 * Math.cos(a)}%">
         <span class="tv-name">${esc(String(x.n).replace(/^🤖\s*/, ""))}</span>
-        <span class="tv-st">${up ? "✋" : ""}${x.a ? "" : x.g ? "💀👻" : "💀"}${x.t ? "🧳" : ""}</span></div>`;
+        <span class="tv-st">${ug ? "🎩" : ""}${wig ? "🎤" : ""}${up ? "✋" : ""}${x.a ? "" : x.g ? "💀👻" : "💀"}${x.t ? "🧳" : ""}</span></div>`;
     }).join("")}
       <div class="tv-mid">${tvMiddle(v)}</div></div>`;
   }
@@ -45,7 +46,7 @@
     let h = `<div class="tv-big">☀️ Tag ${v.nightNo || 1}</div>
       <div class="tv-sub">${alive} von ${all} leben · <b>${tv.need || "?"}</b> Stimmen nötig</div>`;
     if (v.timer && (v.timer.running || v.timer.left > 0)) h += `<div class="tv-timer"><span class="tv-tlabel">${esc(v.timer.label || "⏱️")}</span> <b class="tv-tval">–:––</b></div>`;
-    if (tv.vote) h += `<div class="tv-vote">⚖️ <b>${nm(tv.vote.by)}</b> nominiert <b>${nm(tv.vote.on)}</b><div class="tv-hands">✋ ${(tv.vote.hands || []).length}</div></div>`;
+    if (tv.vote) h += `<div class="tv-vote">⚖️ <b>${nm(tv.vote.by)}</b> nominiert <b>${nm(tv.vote.on)}</b><div class="tv-hands">✋ ${(tv.vote.hands || []).length}</div>${tv.vote.wig !== undefined && tv.vote.wig !== null ? `<div class="tv-sub">🎤 Nur <b>${nm(tv.vote.wig)}</b> darf sprechen</div>` : ""}</div>`;
     else if (tv.exec && tv.exec !== "none") h += `<div class="tv-vote">⚔️ <b>${nm(tv.exec)}</b> wurde hingerichtet</div>`;
     else if (tv.exec === "none") h += `<div class="tv-vote">🕊️ Heute keine Hinrichtung</div>`;
     else if (tv.block) h += `<div class="tv-vote small">Auf dem Block: <b>${tv.block.tie ? "niemand (Gleichstand)" : nm(tv.block.on)}</b></div>`;

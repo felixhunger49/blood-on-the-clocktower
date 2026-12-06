@@ -3,7 +3,7 @@
   // Wie viel zählt eine Stimme? (Banshee ×2, Bürokrat ×3, Dieb negativ)
   function voteWeight(i) {
     const x = game.seats[i], m = x.marks || [];
-    let w = x.banshee ? 2 : 1;
+    let w = (x.banshee ? 2 : 1) * ugWeight(i);
     if (m.includes("bureau")) w *= 3;
     if (m.includes("stolen")) w = -w;
     return w;
@@ -120,6 +120,7 @@
         ${yaggaDayHtml()}
         ${mezDayHtml()}
         ${fabledDayHtml()}
+        ${loricVoteHtml()}
         ${body}
         ${noms ? `<h3>Nominierungen heute</h3><ul class="nomlist">${noms}</ul>` : ""}
         ${exileHtml(day)}

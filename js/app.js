@@ -175,6 +175,7 @@
     const madHtml = info.m && ROLE_BY_ID[info.m] ? `<div class="box madness"><h4>😵 Wahnsinn</h4>
             <p>Du musst am Tag <b>überzeugend behaupten, ${esc(ROLE_BY_ID[info.m].de)} zu sein</b>. Tust du es nicht, kann der Spielleiter dich hinrichten lassen.</p>
             <p class="small">${esc(ROLE_BY_ID[info.m].de)}: ${esc(ROLE_BY_ID[info.m].a)}</p></div>` : "";
+    if (info.tor) return torCardHtml(info, newInfoHtml, oldInfoHtml, madHtml);
     return `
       <div class="rolecard ${teamClass(role, info.a)}">
         <div class="rc-head">
@@ -276,6 +277,7 @@
   };
 
   function pickerHtml(mine) {
+    if (mine.tor) return "";
     const cfg = PICKERS[mine.r];
     if (!cfg) return "";
     const ed = mine.sc ? "custom" : ROLE_BY_ID[mine.r].ed;
@@ -751,6 +753,7 @@
   function seatInfo(seat, i) {
     const shown = seat.swPending ? "scarletwoman" : shownRole(seat.role);
     const info = { r: shown, n: seat.name, s: i };
+    if (torHidden(seat)) info.tor = 1;
     if (seat.trav || seat.align) info.a = seat.align;
     if (game.edition === "custom" && (game.script || []).length) info.sc = game.script.map(id => ROLE_BY_ID[id].hb ? id : ROLE_BY_ID[id].idx);
     if (ROLE_BY_ID[shown] && ROLE_BY_ID[shown].hb) info.hbd = [hbDef(shown)].filter(Boolean);
@@ -918,6 +921,7 @@
         <div class="row wrap"><button class="btn primary" id="auto">🎲 Zufällig auswählen</button><button class="btn" id="autobal">⚖️ Ausgewogen vorschlagen</button><button class="btn" id="clear">Auswahl leeren</button></div>
         ${warn}
         ${extra}
+        ${popeSetupHtml()}
         ${["townsfolk", "outsider", "minion", "demon"].map(teamBlock).join("")}
         <details class="fabledpick" ${(game.fabled || []).length ? "open" : ""}><summary><h3 class="team-h t-fabled-text">✨ Legenden <span class="small">(optional – Sonderregeln, alle wissen davon)</span></h3></summary>
           ${fabledSuggestHtml()}
@@ -2068,11 +2072,11 @@
   // Sturmfänger: Die genannte gute Rolle kann nur durch Hinrichtung sterben
   let execDeath = false;
   const stormSafe = x => fab("stormcatcher") && fabState().storm && x.role === fabState().storm && !execDeath;
-  function execRule(x) { execDeath = true; try { return deathRule(x); } finally { execDeath = false; } }
+  function execRule(x) { execDeath = true; try { return ventRule(x) || deathRule(x); } finally { execDeath = false; } }
   const stormHolder = () => fab("stormcatcher") && fabState().storm ? game.seats.find(s => s.role === fabState().storm) : null;
 
   // Spielzeugmacher: Böse bekommen ihre Start-Infos auch unter 7 Spielern
-  const evilInfoAllowed = () => playerSeats().length >= 7 || fab("toymaker");
+  const evilInfoAllowed = () => (playerSeats().length >= 7 || fab("toymaker")) && !lor("tor");
 
   // Wächter: ein Außenseiter mehr oder weniger ist erlaubt
   function sentinelExpected(exp) {
@@ -2205,6 +2209,7 @@
           st = l.length ? `${l.length} Jinx${l.length === 1 ? "" : "es"} – alle sehen sie` : "keine Jinxes";
           x = l.map(j => `<p class="small"><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("");
         }
+        if (id.startsWith("l_")) ({ st, x, need } = loricRow(k));
         if (k === "stormcatcher") {
           const holder = stormHolder();
           need = !f.storm;
@@ -2229,12 +2234,13 @@
   }
   // Schritt 3 (Verteilen): Revolutionär-Paar und Sturmfänger-Rolle festlegen, bevor jemand seine Rolle sieht
   function fabledAssignHtml() {
-    if (!fab("revolutionary") && !fab("stormcatcher")) return "";
+    if (!fab("revolutionary") && !fab("stormcatcher") && !lor("tor")) return "";
     const f = fabState(), S = game.seats;
     const pair = f.revo, clash = pair && S[pair[0]] && S[pair[1]] && seatGood(S[pair[0]]) !== seatGood(S[pair[1]]);
     return `<div class="box fabassign"><h4>✨ Legenden vorbereiten</h4>
       ${fab("revolutionary") ? `${revoSelHtml()}<p class="small">Die App tauscht Rollen, damit die beiden im selben Team sind.${clash ? " ⚠️ Gerade passt es nicht – wähle neu oder mische neu." : ""}</p>` : ""}
-      ${fab("stormcatcher") ? stormSelHtml() : ""}</div>`;
+      ${fab("stormcatcher") ? stormSelHtml() : ""}
+      ${lor("tor") ? `<p class="warnmsg">🌫️ Tor: Zeig keine QR-Codes, Links oder Codes und gib das Handy nicht herum – das verrät die Rolle. Online sehen die Spieler ihre Rolle nicht.</p>` : ""}</div>`;
   }
 
   // Aktionen am Tag – im Bereich „Nominieren & Abstimmen“
@@ -2252,6 +2258,7 @@
       const free = alive.filter(i => !(f.doom || []).includes(i));
       if (alive.length >= 4 && free.length) h += `<span class="row nowrap"><select id="doomby">${free.map(i => `<option value="${i}">${esc(S[i].name)}</option>`).join("")}</select><button class="btn sm danger" data-fabgo="doomsayer">☠️ ruft den Unheilsprophet</button></span>`;
     }
+    h += loricDayHtml();
     if (fab("duchess")) {
       const vis = d.duchess || [];
       h += `<div class="fabduch"><span class="small">💎 Besuchen heute die Herzogin (bis 3):</span><div class="chips">${alive.map(i => `<button class="chip ${vis.includes(i) ? "on" : ""}" data-duch="${i}">${esc(S[i].name)}</button>`).join("")}</div></div>`;
@@ -2290,6 +2297,7 @@
       if (k === "doomno") { f.req = null; save(); renderSL(); }
       if (k === "fiddler") fiddleDialog();
     }));
+    bindLorics();
   }
   function duchToggle(i) {
     const d = today(), v = d.duchess || [];
@@ -2371,6 +2379,7 @@
     const f = game.fab || {};
     const out = {};
     if (fab("revolutionary") && f.revo) out.revo = f.revo;
+    if (lor("godofug") && f.ug !== undefined && f.ug !== null) out.ug = f.ug;
     if (fab("djinn")) out.jinx = djinnJinxes().map(j => [j[0], j[1], j[2]]);
     if (game.phase === "day" && game.days && game.seats.length) {
       // Firebase speichert keine leeren Listen – darum zusätzlich ein Schalter
@@ -2387,6 +2396,8 @@
       ${p.fabled.map(id => `<p><b>${(ROLE_BY_ID[id] || {}).ic || ""} ${esc(roleName(id))}:</b> ${esc(ROLE_BY_ID[id] ? ROLE_BY_ID[id].a : "")}${FAB_PLAYER[id] ? `<br><span class="small">👉 ${esc(FAB_PLAYER[id])}</span>` : ""}</p>`).join("")}
       ${(x.jinx || []).length ? `<p class="small"><b>🧞 Jinxes dieser Rollenliste:</b></p>${x.jinx.map(j => `<p class="small"><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("")}` : ""}
     </details>`;
+    if (x.ug !== undefined && x.ug !== null) h += `<p class="small">🎩 Ug-Hut trägt <b>${esc(nameOf(x.ug))}</b> – nur einsilbige Wörter, stimmt doppelt.</p>`;
+    if (p.tv && p.tv.vote && p.tv.vote.wig !== undefined && p.tv.vote.wig !== null) h += `<p class="small">🎤 Big Wig: Gerade darf nur <b>${esc(nameOf(p.tv.vote.wig))}</b> sprechen.</p>`;
     if (x.revo) h += `<p class="small">🤝 Revolutionär: <b>${esc(nameOf(x.revo[0]))}</b> und <b>${esc(nameOf(x.revo[1]))}</b> sind im selben Team.</p>`;
     return h;
   }
@@ -2423,6 +2434,214 @@
     if (game.selected.some(id => evilMakers.includes(id)) && !has("f_spiritofivory")) tips.push(["f_spiritofivory", "Eine Rolle kann Gute böse machen – der Geist aus Elfenbein begrenzt das auf einen."]);
     if (!has("f_angel") && !has("f_buddhist")) tips.push(["f_buddhist", "Neulinge dabei? Der Buddhist gibt ihnen jeden Morgen 2 Minuten zum Reden (oder der Engel schützt sie)."]);
     return tips.length ? `<div class="box fabtips"><p class="small"><b>💡 Passend für eure Runde:</b></p>${tips.map(([id, t]) => `<p class="small"><button class="chip" data-fabled="${id}">${ROLE_BY_ID[id].ic} ${esc(ROLE_BY_ID[id].de)}</button> ${esc(t)}</p>`).join("")}</div>` : "";
+  }
+
+  // =====================================================================
+  //  LORICS – Sonderregeln für ein ganzes Spiel (wie Legenden, Kennung l_…)
+  // =====================================================================
+  const lor = id => (game.fabled || []).includes("l_" + id);
+
+  Object.assign(FAB_PLAYER, {
+    l_bigwig: "Wirst du nominiert, wählst du einen Spieler: Nur er darf bis zur Abstimmung reden – und muss überzeugt sein, dass du gut bist, sonst kann er sterben.",
+    l_pope: "Manche guten Rollen gibt es doppelt. Zwei Spieler, die dieselbe gute Rolle behaupten, können also beide die Wahrheit sagen.",
+    l_hindu: "Die ersten 4, die sterben, kommen sofort als Reisende zurück – mit derselben Gesinnung.",
+    l_zenomancer: "Manche Spieler bekommen ein geheimes Ziel. Wer es erreicht, bekommt eine wahre Info.",
+    l_ventriloquist: "Bist du bei deiner Nominierung überzeugend verrückt, eine andere Rolle zu sein, überlebst du eine Hinrichtung heute vielleicht.",
+    l_tor: "Du kennst deine Rolle und dein Team nicht! Du erfährst sie erst, wenn du stirbst. Achte darauf, wann du geweckt wirst.",
+    l_godofug: "Wer den Ug-Hut trägt, darf nur einsilbige Wörter sagen, stimmt aber doppelt. Wer sich verspricht, gibt den Hut weiter.",
+    l_knaves: "Es gibt 2 Spielleiter: Einer lügt bei Infos, einer sagt die Wahrheit. Einmal im Spiel können sie tauschen."
+  });
+
+  // Tor: Lebende Spieler kennen ihre Rolle nicht – keine Schergen-/Dämon-Info
+  const torHidden = seat => lor("tor") && seat && seat.alive && !seat.trav;
+  function torCardHtml(info, newInfoHtml, oldInfoHtml, madHtml) {
+    return `<div class="rolecard tor">
+        <div class="rc-head">
+          ${info.n ? `<div class="rc-for">Für: ${esc(info.n)}</div>` : ""}
+          <div class="rc-icon">🌫️</div>
+          <div class="rc-name">Unbekannt</div>
+          <div class="rc-team">Tor: Du kennst deine Rolle und dein Team nicht</div>
+        </div>
+        <div class="rc-body">${madHtml}${newInfoHtml}
+          <div class="box ability"><h4>Was du tun kannst</h4><p>Deine Fähigkeit wirkt trotzdem – der Spielleiter weckt dich, wenn du etwas tun sollst. Achte darauf, wann das passiert: Das verrät dir, wer du sein könntest. Wenn du stirbst, erfährst du deine Rolle.</p></div>
+          ${oldInfoHtml}</div></div>`;
+  }
+
+  // Gott von Ug: Der Hutträger stimmt doppelt
+  const ugWeight = i => lor("godofug") && fabState().ug === i ? 2 : 1;
+
+  // Bauchredner: Heute überlebt dieser Spieler eine Hinrichtung
+  function ventRule(x) {
+    if (!lor("ventriloquist") || game.phase !== "day") return null;
+    const d = today(), i = game.seats.indexOf(x);
+    return d.vent === i && i >= 0 ? { dies: false, why: "🗣️ Bauchredner – war bei seiner Nominierung verrückt als neue Rolle und überlebt" } : null;
+  }
+
+  // Hindu: Die ersten 4 Toten werden als Reisende wiedergeboren
+  function hinduNote(x) {
+    if (!lor("hindu") || !x || x.alive || x.trav) return;
+    const f = fabState(), i = game.seats.indexOf(x), l = f.hindu || [];
+    if (i < 0 || l.length >= 4 || l.some(h => h.i === i)) return;
+    f.hindu = [...l, { i, done: false }];
+    toast(`♻️ Hindu: ${x.name} wird als Reisender wiedergeboren – Rolle im Kasten „Legenden“ wählen`);
+  }
+  function hinduDialog(i) {
+    const x = game.seats[i];
+    if (!x) return;
+    const good = seatGood(x);
+    const trav = ROLES.filter(r => r.t === "traveller");
+    openModal(`<h2>♻️ ${esc(x.name)} wird wiedergeboren</h2>
+      <p>Als Reisender – <b>${good ? "gut" : "böse"}</b> wie vorher (war ${esc(roleName(x.role))}).</p>
+      <label>Reisenden-Rolle: <select id="hindurole">${trav.map(r => `<option value="${r.id}">${r.ic} ${esc(r.de)}</option>`).join("")}</select></label>
+      <p class="small" id="hindutext"></p>
+      <div class="row end"><button class="btn" id="hinduno">Abbrechen</button><button class="btn primary" id="hinduok">♻️ Wiedergeboren</button></div>`);
+    const txt = () => { const r = ROLE_BY_ID[$("#hindurole").value]; $("#hindutext").textContent = r ? r.a : ""; };
+    $("#hindurole").addEventListener("change", txt); txt();
+    $("#hinduno").addEventListener("click", closeModal);
+    $("#hinduok").addEventListener("click", () => {
+      const r = $("#hindurole").value, f = fabState();
+      x.prevRole = x.role; x.role = r; x.trav = true; x.align = good ? "g" : "e"; x.alive = true; x.ghost = true; x.marks = [];
+      (f.hindu || []).forEach(h => { if (h.i === i) h.done = true; });
+      hist(`♻️ Hindu: ${x.name} ist als ${roleName(r)} (${good ? "gut" : "böse"}) wiedergeboren`);
+      closeModal(); save(); renderSL();
+    });
+  }
+
+  // Zeilen im Legenden-Kasten
+  function loricRow(k) {
+    const f = fabState(), S = game.seats;
+    let st = "", x = "", need = false;
+    if (k === "godofug") {
+      st = f.ug !== undefined && f.ug !== null && S[f.ug] ? `🎩 ${esc(fabName(f.ug))}` : "⚠️ Hut vergeben";
+      need = !(f.ug !== undefined && f.ug !== null);
+      x = `<label class="small">🎩 Ug-Hut trägt: <select id="ugsel"><option value="">– niemand –</option>${S.map((s, i) => `<option value="${i}" ${f.ug === i ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
+        <p class="small">Die App zählt seine Stimme doppelt. Verspricht er sich, wähl hier den neuen Träger.</p>`;
+    }
+    if (k === "hindu") {
+      const l = f.hindu || [], open = l.filter(h => !h.done);
+      need = open.length > 0;
+      st = `${l.length - open.length}/4 wiedergeboren${open.length ? ` · ⚠️ ${open.length} offen` : ""}`;
+      x = l.length ? l.map(h => `<p class="small">${h.done ? "✔" : "⚠️"} ${esc(fabName(h.i))}${h.done ? ` ist jetzt ${esc(roleName(S[h.i].role))}` : ` <button class="btn sm primary" data-hindu="${h.i}">♻️ als Reisender zurück</button>`}</p>`).join("") : `<p class="small">Die App merkt sich die ersten 4 Toten.</p>`;
+    }
+    if (k === "zenomancer") {
+      const l = f.zeno || [];
+      st = l.length ? `${l.filter(z => z.done).length}/${l.length} Ziele erreicht` : "⚠️ Ziele vergeben";
+      need = !l.length;
+      x = l.map((z, n) => `<p class="small">${z.done ? "✔" : "🎯"} <b>${esc(fabName(z.i))}:</b> ${esc(z.goal)} ${z.done ? "" : `<button class="btn sm" data-zenodone="${n}">erreicht → Info</button>`}</p>`).join("")
+        + `<div class="row wrap"><select id="zenoi">${S.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join("")}</select><input id="zenogoal" placeholder="Ziel, z. B. „Nominiere eine Frau“"><button class="btn sm" id="zenoadd">🎯 Ziel geben</button></div>
+        <p class="small">Online geht das Ziel gleich aufs Handy des Spielers.</p>`;
+    }
+    if (k === "knaves") {
+      st = f.used && f.used.knaves ? "✔ haben getauscht" : "noch nicht getauscht";
+      x = `<p class="small">Bei Infos aus Fähigkeiten wählt jeder Spieler, welcher Spielleiter sie gibt. Regeln, Nominierungen und Schergen-Info sind immer wahr.</p>
+        <label class="fabchk"><input type="checkbox" data-fabused="knaves" ${f.used && f.used.knaves ? "checked" : ""}> Die Spielleiter haben in der Abenddämmerung getauscht</label>`;
+    }
+    if (k === "pope") {
+      const dup = [...new Set(game.selected.filter((id, n) => game.selected.indexOf(id) !== n))];
+      st = dup.length ? `doppelt: ${dup.map(id => esc(roleName(id))).join(", ")}` : "keine doppelte Rolle";
+      x = `<p class="small">Doppelte Rollen legst du in Schritt 2 fest. Bluffs dürfen hier auch Rollen sein, die im Spiel sind.</p>`;
+    }
+    if (k === "tor") {
+      st = "Rollen verdeckt";
+      x = `<p class="small">Keine Schergen- und Dämon-Info. Online sehen lebende Spieler ihre Rolle nicht – erst wenn sie sterben. Ohne Handy: Wer heute Nacht stirbt, dem zeigst du „DU BIST“, seine Rolle und Daumen hoch (gut) oder runter (böse).</p>`;
+    }
+    if (k === "ventriloquist") {
+      const v = game.phase === "day" ? today().vent : undefined;
+      st = v !== undefined && v !== null && S[v] ? `heute geschützt: ${esc(fabName(v))}` : "";
+      x = `<p class="small">Am Tag kannst du bei „Nominieren &amp; Abstimmen“ festlegen, wer heute eine Hinrichtung überlebt.</p>`;
+    }
+    if (k === "bigwig") {
+      st = "Sprecher bei jeder Abstimmung";
+      x = `<p class="small">Bei jeder Abstimmung wählst du den Sprecher. Ist er nicht überzeugend, kann er sterben – Knopf in der Abstimmung.</p>`;
+    }
+    if (k === "gardener") st = "du verteilst die Rollen";
+    if (k === "bootlegger") st = "Hausregeln";
+    return { st, x, need };
+  }
+
+  // Am Tag (Bauchredner)
+  function loricDayHtml() {
+    if (!lor("ventriloquist")) return "";
+    const S = game.seats, d = today();
+    return `<span class="row nowrap"><label class="small">🗣️ Bauchredner – überlebt heute eine Hinrichtung: <select id="ventsel"><option value="">– niemand –</option>${S.map((s, i) => s.alive ? `<option value="${i}" ${d.vent === i ? "selected" : ""}>${esc(s.name)}</option>` : "").join("")}</select></label></span>`;
+  }
+  // Während einer Abstimmung (Big Wig)
+  function loricVoteHtml() {
+    const v = game.vote;
+    if (!v || !lor("bigwig")) return "";
+    const S = game.seats;
+    return `<div class="box fabday"><h4>🎤 Big Wig</h4>
+      <label class="small">${esc(S[v.on].name)} wählt, wer sprechen darf: <select id="wigsel"><option value="">– wählen –</option>${S.map((s, i) => i === v.on ? "" : `<option value="${i}" ${v.wig === i ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
+      ${v.wig !== undefined && v.wig !== null && S[v.wig] ? `<p class="small">Nur <b>${esc(S[v.wig].name)}</b> spricht – und muss überzeugt sein, dass ${esc(S[v.on].name)} gut ist.</p>
+        <button class="btn sm danger" id="wigkill">💀 War nicht überzeugend → ${esc(S[v.wig].name)} stirbt</button>` : ""}</div>`;
+  }
+
+  function bindLorics() {
+    const f = fabState();
+    $("#ugsel") && $("#ugsel").addEventListener("change", e => {
+      const v = e.target.value;
+      f.ug = v === "" ? null : +v;
+      if (f.ug !== null) hist(`🎩 Ug-Hut: ${fabName(f.ug)} trägt jetzt den Hut`);
+      save(); renderSL();
+    });
+    $$("[data-hindu]").forEach(b => b.addEventListener("click", () => hinduDialog(+b.dataset.hindu)));
+    $("#zenoadd") && $("#zenoadd").addEventListener("click", () => {
+      const i = +$("#zenoi").value, goal = $("#zenogoal").value.trim(), x = game.seats[i];
+      if (!goal) { toast("Bitte ein Ziel eintragen"); return; }
+      f.zeno = [...(f.zeno || []), { i, goal, done: false }];
+      x.infos = [...(x.infos || []), { n: game.nightNo, t: `🎯 Zenomant – dein Ziel: ${goal}. Erreichst du es, bekommst du eine wahre Info.` }].slice(-10);
+      hist(`🎯 Zenomant: ${x.name} bekommt das Ziel „${goal}“`);
+      save(); renderSL();
+    });
+    $$("[data-zenodone]").forEach(b => b.addEventListener("click", () => {
+      const z = f.zeno[+b.dataset.zenodone], x = game.seats[z.i];
+      openModal(`<h2>🎯 ${esc(x.name)} hat das Ziel erreicht</h2><p class="small">Ziel: ${esc(z.goal)}</p>
+        <label>Welche wahre Info bekommt ${esc(x.name)}?<textarea id="zenoinfo" rows="3"></textarea></label>
+        <div class="row end"><button class="btn" id="zenono">Abbrechen</button><button class="btn primary" id="zenook">✔ Info geben</button></div>`);
+      $("#zenono").addEventListener("click", closeModal);
+      $("#zenook").addEventListener("click", () => {
+        const t = $("#zenoinfo").value.trim();
+        z.done = true;
+        if (t) x.infos = [...(x.infos || []), { n: game.nightNo, t: `🎯 Ziel erreicht – wahre Info: ${t}` }].slice(-10);
+        hist(`🎯 Zenomant: ${x.name} hat das Ziel erreicht${t ? ` – Info: ${t}` : ""}`);
+        closeModal(); save(); renderSL();
+      });
+    }));
+    $("#ventsel") && $("#ventsel").addEventListener("change", e => {
+      const v = e.target.value, d = today();
+      d.vent = v === "" ? null : +v;
+      if (d.vent !== null) hist(`🗣️ Bauchredner: ${fabName(d.vent)} überlebt heute eine Hinrichtung`, "day");
+      save(); renderSL();
+    });
+    $("#wigsel") && $("#wigsel").addEventListener("change", e => { const v = e.target.value; game.vote.wig = v === "" ? null : +v; save(); renderSL(); });
+    $("#wigkill") && $("#wigkill").addEventListener("click", () => {
+      const t = game.seats[game.vote.wig];
+      hist(`🎤 Big Wig: ${t.name} war nicht überzeugend und stirbt`, "day");
+      applyDeath(t, deathRule(t)); save(); renderSL();
+    });
+    // Papst: doppelte gute Rolle in Schritt 2
+    $("#popeadd") && $("#popeadd").addEventListener("click", () => {
+      const id = $("#popesel").value;
+      if (!id) return;
+      game.selected = [...game.selected, id]; refreshHidden(); save(); renderSL();
+      toast(`➕ ${roleName(id)} ist jetzt doppelt – nimm dafür eine andere Rolle heraus`);
+    });
+    $$("[data-popedel]").forEach(b => b.addEventListener("click", () => {
+      const id = b.dataset.popedel, k = game.selected.lastIndexOf(id);
+      if (k >= 0) game.selected.splice(k, 1);
+      save(); renderSL();
+    }));
+  }
+
+  // Schritt 2: Papst – doppelte gute Rollen
+  function popeSetupHtml() {
+    if (!lor("pope")) return "";
+    const good = [...new Set(game.selected)].filter(id => ROLE_BY_ID[id] && ["townsfolk", "outsider"].includes(ROLE_BY_ID[id].t));
+    const dup = [...new Set(game.selected.filter((id, n) => game.selected.indexOf(id) !== n))];
+    return `<div class="box fabassign"><h4>⛪ Papst: doppelte gute Rollen</h4>
+      ${dup.length ? `<p class="small">Doppelt: ${dup.map(id => `<button class="chip on" data-popedel="${id}">${esc(roleName(id))} ✕</button>`).join(" ")}</p>` : ""}
+      ${good.length ? `<div class="row wrap"><select id="popesel">${good.map(id => `<option value="${id}">${esc(roleName(id))}</option>`).join("")}</select><button class="btn sm" id="popeadd">➕ doppelt ins Spiel</button></div>` : `<p class="small">Wähle erst gute Rollen aus.</p>`}
+      <p class="small">Eine doppelte Rolle zählt wie eine zusätzliche Rolle – nimm dafür eine andere heraus.</p></div>`;
   }
   // Jinxes bei Hinrichtungen (Leviathan/Riot)
   function jinxExecCheck(nom, s) {
@@ -2632,7 +2851,7 @@
   // Wie viel zählt eine Stimme? (Banshee ×2, Bürokrat ×3, Dieb negativ)
   function voteWeight(i) {
     const x = game.seats[i], m = x.marks || [];
-    let w = x.banshee ? 2 : 1;
+    let w = (x.banshee ? 2 : 1) * ugWeight(i);
     if (m.includes("bureau")) w *= 3;
     if (m.includes("stolen")) w = -w;
     return w;
@@ -2749,6 +2968,7 @@
         ${yaggaDayHtml()}
         ${mezDayHtml()}
         ${fabledDayHtml()}
+        ${loricVoteHtml()}
         ${body}
         ${noms ? `<h3>Nominierungen heute</h3><ul class="nomlist">${noms}</ul>` : ""}
         ${exileHtml(day)}
@@ -3336,6 +3556,7 @@
     hist(x.alive ? `✨ ${x.name} lebt wieder` : `💀 ${x.name} ist gestorben (${r.ic} ${r.de})`);
     const last = game.history[game.history.length - 1];
     if (last) last[x.alive ? "alive" : "dead"] = x.name;
+    if (!x.alive) hinduNote(x);
     if (!x.alive) setTimeout(() => deathTriggers(x), 0);
   }
   // Abstimmungen aller Tage in kompakter Form (für den Rückblick, auch an die Handys)
@@ -5111,7 +5332,7 @@
     const role = ROLE_BY_ID[wk.step];
     openModal(`<div class="nightshow wakeshow" data-id="${esc(wk.id)}">
         <p class="ns-label">👁️ Du bist wach</p>
-        <h2>${role ? role.ic + " " + esc(role.de) : ""}</h2>
+        <h2>${role && !mine.tor ? role.ic + " " + esc(role.de) : ""}</h2>
         ${(wk.r || []).map(id => { const r = ROLE_BY_ID[id]; return r ? `<div class="ns-bluff t-${r.t}"><b>${r.ic} ${esc(r.de)}</b><small>${esc(r.a)}</small></div>` : ""; }).join("")}
         ${wk.t ? `<p class="ns-text">${esc(wk.t)}</p>` : ""}
         ${["spy", "widow"].includes(wk.step) && mine.g ? grimBox(mine.g) : ""}
@@ -5156,7 +5377,7 @@
     }
     openModal(`<div class="nightshow nightact">
         <p class="ns-label">🌙 Nacht</p>
-        <h2>${q.sleep ? "Schein-Auswahl" : q.amn ? "❓ Deine Fähigkeit" : esc(roleName(q.step))}</h2>
+        <h2>${q.sleep ? "Schein-Auswahl" : q.amn || mine.tor ? "❓ Deine Fähigkeit" : esc(roleName(q.step))}</h2>
         <p class="ns-hint">${esc(def.text || "")}</p>
         ${def.n ? `<div class="pickgrid">${list.map(x => `<button class="pickbtn ${x.a ? "" : "dead"}" data-pk="${x.k}">${esc(x.n)}${x.a ? "" : " 💀"}</button>`).join("")}</div>
           <p class="small" id="pkcount">0 von ${def.n} gewählt</p>` : ""}
@@ -6246,7 +6467,7 @@
         const d = today(), b = block(d);
         return {
           need: votesNeeded(),
-          vote: game.vote ? { by: game.vote.by, on: game.vote.on, hands: game.vote.hands || [] } : null,
+          vote: game.vote ? { by: game.vote.by, on: game.vote.on, hands: game.vote.hands || [], ...(lor("bigwig") && game.vote.wig !== undefined && game.vote.wig !== null ? { wig: game.vote.wig } : {}) } : null,
           noms: (d.noms || []).map(n => ({ by: n.by, on: n.on, c: n.virgin ? null : (n.hands || []).length })),
           exec: d.exec ? (d.exec === "none" ? "none" : d.exec.seat) : null,
           block: b ? { on: b.on, tie: !!b.tie } : null
@@ -6453,9 +6674,10 @@
       if ($(".sleepshow") && (info.q || info.wk)) closeModal();
       nightOverlay();
       const newInfo = JSON.stringify((old && old.i) || []) !== JSON.stringify(info.i || []) && (info.i || []).length > ((old && old.i) || []).length;
-      const changed = !old || newInfo || old.r !== info.r || old.a !== info.a || old.m !== info.m || JSON.stringify(old.x) !== JSON.stringify(info.x) || JSON.stringify(old.g || null) !== JSON.stringify(info.g || null);
+      const changed = !old || newInfo || old.r !== info.r || old.a !== info.a || !!old.tor !== !!info.tor || old.m !== info.m || JSON.stringify(old.x) !== JSON.stringify(info.x) || JSON.stringify(old.g || null) !== JSON.stringify(info.g || null);
       if (changed) {
-        if (info.x && JSON.stringify((old && old.x) || null) !== JSON.stringify(info.x) && old) notice("🤫 Geheime Info deines Teams – schau auf deine Rollenkarte.");
+        if (old && old.tor && !info.tor) notice("🌫️ Du bist gestorben – jetzt erfährst du deine Rolle. Schau auf deine Karte!");
+        else if (info.x && JSON.stringify((old && old.x) || null) !== JSON.stringify(info.x) && old) notice("🤫 Geheime Info deines Teams – schau auf deine Rollenkarte.");
         else if (newInfo && old && !info.wk) notice("🌙 Neue Info vom Spielleiter – schau auf deine Rollenkarte.");
         else if (info.g && old && !info.wk && JSON.stringify(old.g || null) !== JSON.stringify(info.g)) notice("📖 Das Grimoire ist da – schau auf deine Rollenkarte.");
         else if (info.m && (!old || old.m !== info.m)) notice("😵 Du bist verrückt! Schau auf deine Rollenkarte, welche Rolle du am Tag behaupten musst.");
@@ -6607,9 +6829,10 @@
     return `<div class="tvcircle" style="--d:${d}">${S.map((x, i) => {
       const a = (i / n) * 2 * Math.PI, up = nv && (nv.hands || []).includes(i);
       const cls = [x.a ? "" : "dead", up ? "up" : "", nv && nv.on === i ? "nominee" : "", nv && nv.by === i ? "nominator" : "", x.t ? "trav" : ""].join(" ");
+      const ug = v.fabx && v.fabx.ug === i, wig = nv && nv.wig === i;
       return `<div class="tvseat ${cls}" style="left:${50 + 41 * Math.sin(a)}%;top:${50 - 41 * Math.cos(a)}%">
         <span class="tv-name">${esc(String(x.n).replace(/^🤖\s*/, ""))}</span>
-        <span class="tv-st">${up ? "✋" : ""}${x.a ? "" : x.g ? "💀👻" : "💀"}${x.t ? "🧳" : ""}</span></div>`;
+        <span class="tv-st">${ug ? "🎩" : ""}${wig ? "🎤" : ""}${up ? "✋" : ""}${x.a ? "" : x.g ? "💀👻" : "💀"}${x.t ? "🧳" : ""}</span></div>`;
     }).join("")}
       <div class="tv-mid">${tvMiddle(v)}</div></div>`;
   }
@@ -6621,7 +6844,7 @@
     let h = `<div class="tv-big">☀️ Tag ${v.nightNo || 1}</div>
       <div class="tv-sub">${alive} von ${all} leben · <b>${tv.need || "?"}</b> Stimmen nötig</div>`;
     if (v.timer && (v.timer.running || v.timer.left > 0)) h += `<div class="tv-timer"><span class="tv-tlabel">${esc(v.timer.label || "⏱️")}</span> <b class="tv-tval">–:––</b></div>`;
-    if (tv.vote) h += `<div class="tv-vote">⚖️ <b>${nm(tv.vote.by)}</b> nominiert <b>${nm(tv.vote.on)}</b><div class="tv-hands">✋ ${(tv.vote.hands || []).length}</div></div>`;
+    if (tv.vote) h += `<div class="tv-vote">⚖️ <b>${nm(tv.vote.by)}</b> nominiert <b>${nm(tv.vote.on)}</b><div class="tv-hands">✋ ${(tv.vote.hands || []).length}</div>${tv.vote.wig !== undefined && tv.vote.wig !== null ? `<div class="tv-sub">🎤 Nur <b>${nm(tv.vote.wig)}</b> darf sprechen</div>` : ""}</div>`;
     else if (tv.exec && tv.exec !== "none") h += `<div class="tv-vote">⚔️ <b>${nm(tv.exec)}</b> wurde hingerichtet</div>`;
     else if (tv.exec === "none") h += `<div class="tv-vote">🕊️ Heute keine Hinrichtung</div>`;
     else if (tv.block) h += `<div class="tv-vote small">Auf dem Block: <b>${tv.block.tie ? "niemand (Gleichstand)" : nm(tv.block.on)}</b></div>`;

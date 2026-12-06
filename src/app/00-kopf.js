@@ -175,6 +175,7 @@
     const madHtml = info.m && ROLE_BY_ID[info.m] ? `<div class="box madness"><h4>😵 Wahnsinn</h4>
             <p>Du musst am Tag <b>überzeugend behaupten, ${esc(ROLE_BY_ID[info.m].de)} zu sein</b>. Tust du es nicht, kann der Spielleiter dich hinrichten lassen.</p>
             <p class="small">${esc(ROLE_BY_ID[info.m].de)}: ${esc(ROLE_BY_ID[info.m].a)}</p></div>` : "";
+    if (info.tor) return torCardHtml(info, newInfoHtml, oldInfoHtml, madHtml);
     return `
       <div class="rolecard ${teamClass(role, info.a)}">
         <div class="rc-head">

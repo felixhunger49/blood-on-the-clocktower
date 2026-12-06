@@ -21,6 +21,7 @@
     hist(x.alive ? `✨ ${x.name} lebt wieder` : `💀 ${x.name} ist gestorben (${r.ic} ${r.de})`);
     const last = game.history[game.history.length - 1];
     if (last) last[x.alive ? "alive" : "dead"] = x.name;
+    if (!x.alive) hinduNote(x);
     if (!x.alive) setTimeout(() => deathTriggers(x), 0);
   }
   // Abstimmungen aller Tage in kompakter Form (für den Rückblick, auch an die Handys)

@@ -288,6 +288,7 @@
   function seatInfo(seat, i) {
     const shown = seat.swPending ? "scarletwoman" : shownRole(seat.role);
     const info = { r: shown, n: seat.name, s: i };
+    if (torHidden(seat)) info.tor = 1;
     if (seat.trav || seat.align) info.a = seat.align;
     if (game.edition === "custom" && (game.script || []).length) info.sc = game.script.map(id => ROLE_BY_ID[id].hb ? id : ROLE_BY_ID[id].idx);
     if (ROLE_BY_ID[shown] && ROLE_BY_ID[shown].hb) info.hbd = [hbDef(shown)].filter(Boolean);
