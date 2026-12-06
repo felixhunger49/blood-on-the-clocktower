@@ -34,12 +34,13 @@
       const ok = await sendToHost({ type: "nominate", on });
       toast(ok ? "📨 Nominierung gesendet – der Spielleiter bestätigt" : "Keine Verbindung – sag es am Tisch.");
     });
+    bindFabledPhone();
   }
   function updateVoteBox() {
     const box = $("#pvbox");
     if (!box) return;
     const mine = store.get("botc.myrole", null);
-    box.innerHTML = phoneVoteHtml(mine);
+    box.innerHTML = phoneVoteHtml(mine) + fabledPhoneHtml(mine);
     bindPhoneVote(mine);
   }
 
@@ -108,7 +109,7 @@
           <div class="row center"><button id="hide" class="btn">🙈 Wieder verdecken</button></div>
         </div>
       </section>
-      <div id="pvbox">${phoneVoteHtml(mine)}</div>
+      <div id="pvbox">${phoneVoteHtml(mine)}${fabledPhoneHtml(mine)}</div>
       ${notesHtml()}
       ${(() => { const si = scriptInfo(); return si ? nightOrderHtml(si.ids, si.name) : ""; })()}
       <div class="row center"><button class="btn sm" id="bugrep">🐞 Problem melden</button></div>

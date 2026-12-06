@@ -61,6 +61,7 @@
     const minions = pick(rolesOf(ed, "minion"), base[2]);
     let outs = base[1];
     [...demon, ...minions].forEach(r => { const m = OUTSIDER_MODS[r.id]; if (m) outs += m[randInt(m.length)]; });
+    if (fab("sentinel")) outs += randInt(3) - 1; // Wächter: ±1 Außenseiter
     const outsiderPool = rolesOf(ed, "outsider");
     outs = Math.max(0, Math.min(outs, outsiderPool.length));
     let tf = game.count - outs - base[2] - base[3];

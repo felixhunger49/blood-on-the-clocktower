@@ -137,7 +137,7 @@
           <li class="${s.inactive ? "inactive" : done.includes(s.id) ? "done" : ""} ${s.t ? "t-" + s.t + "-border" : ""}" data-step-id="${s.id}">
             <div class="ns-head">${s.inactive ? `<span class="dead-mark">${s.mark}</span>` : `<input type="checkbox" ${done.includes(s.id) ? "checked" : ""}>`}<b>${esc(s.name)}</b>${s.who ? `<span class="who">${s.who}</span>` : ""}</div>
             <p>${s.inactive ? s.why : esc(s.text)}</p>
-            ${s.inactive || !ROLE_BY_ID[s.id] ? "" : jinxNotesHtml(s.id) + fabledStepNote(s.id)}
+            ${s.inactive ? "" : (ROLE_BY_ID[s.id] ? jinxNotesHtml(s.id) : "") + fabledStepNote(s.id)}
             ${s.id === "yaggababble" && !s.inactive ? yaggaStepHtml() : ""}
             ${s.id === "gossip" && !s.inactive ? gossipStepHtml() : ""}
             ${s.id === "mezepheles" && !s.inactive ? mezStepHtml() : ""}

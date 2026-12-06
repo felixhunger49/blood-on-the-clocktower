@@ -14,16 +14,47 @@
     const ids = new Set(scriptRoleIds());
     return JINXES.filter(j => ids.has(j[0]) && ids.has(j[1]));
   }
+  const BUDDHA_TIMER = () => ({ running: true, end: Date.now() + 120000, left: 0, rang: false, label: "🧘 Buddhist: Erfahrene schweigen", endMsg: "Die 2 Minuten sind um – jetzt dürfen alle reden." });
+
+  // Marker „etwas Schlimmes“ für Engel und Höllenbibliothekarin
+  const BAD_MARK = { k: "fab_bad", i: "⚡", l: "Etwas Schlimmes", d: "Engel/Höllenbibliothekarin: Diesem Spieler passiert etwas Schlimmes – z. B. heute Nacht vergiftet, er stirbt, oder seine Stimme zählt nicht. Du entscheidest." };
+  ROLE_MARKERS.f_angel = [BAD_MARK];
+  ROLE_MARKERS.f_hellslibrarian = [BAD_MARK];
+
+  // Was die Legende für einen Spieler bedeutet (Erklärung auf dem Handy)
+  const FAB_PLAYER = {
+    f_toymaker: "Der Dämon muss mindestens eine Nacht niemanden angreifen. Eine Nacht ohne Tod heißt also nicht automatisch, dass jemand geschützt war.",
+    f_angel: "Neue Spieler sind geschützt: Wer am meisten schuld ist, dass ein neuer Spieler stirbt, dem kann etwas Schlimmes passieren.",
+    f_buddhist: "Jeden Morgen dürfen in den ersten 2 Minuten nur die neuen Spieler reden. Bist du erfahren: zuhören! Bist du neu: Jetzt ist deine Zeit.",
+    f_hellslibrarian: "Bittet der Spielleiter um Ruhe, sei still – sonst kann dir etwas Schlimmes passieren.",
+    f_revolutionary: "Die beiden genannten Nachbarn sind sicher im selben Team. Aber Achtung: Einer von ihnen darf einmal falsch registrieren.",
+    f_sentinel: "Es kann einen Außenseiter mehr oder weniger geben als sonst – verlasst euch nicht auf die normale Anzahl.",
+    f_spiritofivory: "Höchstens ein Guter kann im Spiel böse werden.",
+    f_djinn: "Für diese Rollenliste gelten Sonderregeln (Jinxes). Lies sie unten nach.",
+    f_duchess: "Tagsüber darfst du die Herzogin besuchen (bis zu 3 Besucher pro Tag). Nachts erfährst du, wie viele Besucher böse waren – aber einer bekommt eine falsche Zahl.",
+    f_fiddler: "Einmal im Spiel kann der Dämon einen Guten zum Duell fordern. Dann stimmen alle ab, wer von beiden gewinnt – und das entscheidet das ganze Spiel!",
+    f_fibbin: "Einmal im Spiel kann ein guter Spieler eine falsche Info bekommen – auch wenn er nicht vergiftet ist.",
+    f_doomsayer: "Solange 4 oder mehr leben, darfst du einmal im Spiel den Unheilsprophet rufen: Dann stirbt jemand aus deinem eigenen Team – vielleicht sogar du.",
+    f_ferryman: "Am letzten Tag bekommen alle Toten ihre Stimme zurück – auch wenn sie sie schon benutzt haben.",
+    f_deusexfiasco: "Der Spielleiter macht mindestens einmal absichtlich einen Fehler und gibt ihn dann zu. Nicht wundern!",
+    f_stormcatcher: "Eine gute Rolle ist geschützt: Sie kann nur durch Hinrichtung sterben. Die Bösen wissen aber, wer sie hat.",
+    f_bootlegger: "Es gelten Hausregeln – der Spielleiter erklärt sie.",
+    f_gardener: "Der Spielleiter hat die Rollen bewusst verteilt, nicht zufällig."
+  };
 
   // Bei Spielbeginn
   function fabledGameStart() {
-    game.fab = { doom: [], used: {}, ivory: evilCount() };
+    const old = game.fab || {};
+    game.fab = { doom: [], used: {}, ivory: evilCount(), storm: old.storm || null, revo: old.revo && old.revo[0] < game.seats.length ? [old.revo[0], (old.revo[0] + 1) % game.seats.length] : null };
+    revoFix();
+    game.fab.ivory = evilCount();
   }
 
   // Sturmfänger: Die genannte gute Rolle kann nur durch Hinrichtung sterben
   let execDeath = false;
   const stormSafe = x => fab("stormcatcher") && fabState().storm && x.role === fabState().storm && !execDeath;
   function execRule(x) { execDeath = true; try { return deathRule(x); } finally { execDeath = false; } }
+  const stormHolder = () => fab("stormcatcher") && fabState().storm ? game.seats.find(s => s.role === fabState().storm) : null;
 
   // Spielzeugmacher: Böse bekommen ihre Start-Infos auch unter 7 Spielern
   const evilInfoAllowed = () => playerSeats().length >= 7 || fab("toymaker");
@@ -36,23 +67,46 @@
     return { ...exp, outsider: outs, townsfolk: outs.map(o => sum - o) };
   }
 
+  const demonRested = () => (game.acts || []).some(a => a.night > 1 && !a.undone && ROLE_BY_ID[a.step] && ROLE_BY_ID[a.step].t === "demon" && (a.skip || !(a.picks || []).length));
+
   // Hinweis im Nacht-Schritt
   function fabledStepNote(id) {
     const r = ROLE_BY_ID[id];
-    if (!r) return "";
     let h = "";
-    if (fab("toymaker") && r.t === "demon" && game.nightNo > 1) {
-      const rested = (game.acts || []).some(a => a.step === id && a.night > 1 && !a.undone && (a.skip || !(a.picks || []).length));
-      h += `<p class="jinxnote">🧸 <b>Spielzeugmacher:</b> Der Dämon darf heute auf den Angriff verzichten (dann „niemand“). ${rested ? "Hat er schon einmal ✔" : "<b>Muss er noch mindestens einmal tun!</b>"}</p>`;
-    }
+    if (fab("toymaker") && r && r.t === "demon" && game.nightNo > 1)
+      h += `<p class="jinxnote">🧸 <b>Spielzeugmacher:</b> Der Dämon darf heute auf den Angriff verzichten (dann „niemand“). ${demonRested() ? "Hat er schon einmal ✔" : "<b>Muss er noch mindestens einmal tun!</b>"}</p>`;
+    const st = stormHolder();
+    if (st && (id === "minioninfo" || id === "demoninfo")) h += `<p class="jinxnote">⛈️ <b>Sturmfänger:</b> Zeig auch, dass <b>${esc(st.name)}</b> der ${esc(roleName(st.role))} ist.</p>`;
     return h;
+  }
+  // Sturmfänger-Info für die Handys der Bösen
+  function stormInfo() {
+    const st = stormHolder();
+    return st ? `${st.name} (${roleName(st.role)})` : null;
+  }
+
+  // Flunkerer: im Info-Fenster anbieten
+  function fibbinHtml(i) {
+    if (!fab("fibbin")) return "";
+    const f = fabState(), x = game.seats[i];
+    if (f.used && f.used.fibbin) return `<br><span class="small">🤥 Flunkerer ist schon verbraucht.</span>`;
+    if (!x || !seatGood(x)) return "";
+    return `<br><span class="mismsg">🤥 Flunkerer: Du darfst diesem Spieler einmal im Spiel eine falsche Info geben.</span> <button class="btn sm" id="fibuse">Hier falsche Info geben</button>`;
+  }
+  function bindFibbin(i) {
+    $("#fibuse") && $("#fibuse").addEventListener("click", () => {
+      const f = fabState();
+      f.used = f.used || {}; f.used.fibbin = true;
+      hist(`🤥 Flunkerer: ${fabName(i)} bekommt in Nacht ${game.nightNo} eine falsche Info`);
+      save();
+      $("#fibuse").replaceWith(Object.assign(document.createElement("b"), { textContent: "✔ vermerkt – gib jetzt eine falsche Info" }));
+    });
   }
 
   // Tagesbeginn: Buddhist-Timer, Fährmann
   function fabledDayStart() {
     const f = fabState(), alive = playerSeats().filter(x => x.alive).length;
-    if (fab("buddhist") && !(game.timer && game.timer.running))
-      game.timer = { running: true, end: Date.now() + 120000, left: 0, rang: false, label: "🧘 Buddhist: Erfahrene schweigen", endMsg: "Die 2 Minuten sind um – jetzt dürfen alle reden." };
+    if (fab("buddhist") && !(game.timer && game.timer.running)) game.timer = BUDDHA_TIMER();
     if (fab("ferryman") && !f.ferry && alive <= 3) ferryNow();
   }
   function ferryNow() {
@@ -64,109 +118,188 @@
     toast("⛴️ Fährmann: Alle Toten haben wieder ihre Stimme");
   }
 
-  // Kasten im Grimoire
+  // Revolutionär: Haben die beiden verschiedene Gesinnungen, vor dem ersten Morgen Rollen passend tauschen
+  function revoFix() {
+    const f = fabState(), S = game.seats;
+    if (!f.revo) return false;
+    const [a, b] = f.revo.map(i => S[i]);
+    if (!a || !b || seatGood(a) === seatGood(b)) return false;
+    // Einen der beiden mit einem Spieler der anderen Gesinnung tauschen (die Marionette bleibt, wo sie ist)
+    const swapWith = (from, like) => from.role === "marionette" ? null : S.find((y, k) => !f.revo.includes(k) && !y.trav && y.role !== "marionette" && seatGood(y) === seatGood(like));
+    let mv = b, c = swapWith(b, a);
+    if (!c) { mv = a; c = swapWith(a, b); }
+    if (!c) return false;
+    const t = mv.role; mv.role = c.role; c.role = t;
+    hist(`🤝 Revolutionär: ${mv.name} und ${c.name} haben die Rollen getauscht, damit das Paar im selben Team ist`);
+    toast(`🔁 ${mv.name} und ${c.name} haben die Rollen getauscht – jetzt passt das Paar`);
+    return true;
+  }
+
+  // Kompakte Liste im Grimoire: eine Zeile pro Legende, Text und Einstellungen zum Aufklappen
   function fabledBoxHtml() {
     const list = game.fabled || [];
     if (!list.length) return "";
-    const f = fabState(), S = game.seats, isDay = game.phase === "day", started = S.length && game.step !== "setup";
-    const opts = (idx, sel) => idx.map(i => `<option value="${i}" ${i === sel ? "selected" : ""}>${esc(S[i].name)}</option>`).join("");
-    const all = S.map((_, i) => i), alive = all.filter(i => S[i].alive && !S[i].trav);
+    const f = fabState(), S = game.seats, started = S.length && game.step !== "setup";
+    const all = S.map((_, i) => i);
     const check = (k, label) => `<label class="fabchk"><input type="checkbox" data-fabused="${k}" ${f.used && f.used[k] ? "checked" : ""}> ${label}</label>`;
-    const parts = list.map(id => {
+    const rows = list.map(id => {
       const r = ROLE_BY_ID[id];
       if (!r) return "";
-      let x = "";
       const k = id.slice(2);
+      let st = "", x = "", need = false;
       if (started) {
-        if (k === "toymaker") {
-          const rested = (game.acts || []).some(a => a.night > 1 && !a.undone && ROLE_BY_ID[a.step] && ROLE_BY_ID[a.step].t === "demon" && (a.skip || !(a.picks || []).length));
-          x = `<p class="small">${rested ? "✔ Der Dämon hat schon einmal verzichtet." : "⚠️ Der Dämon hat noch nicht verzichtet – das muss er mindestens einmal."}${playerSeats().length < 7 ? " Schergen- und Dämon-Info gibt es auch in dieser kleinen Runde." : ""}</p>`;
-        }
-        if (k === "buddhist") x = `<button class="btn sm" data-fabgo="buddhist">🧘 2 Minuten Schweigen starten</button>`;
-        if (k === "ferryman") x = f.ferry ? `<p class="small">✔ An Tag ${f.ferry} haben alle Toten ihre Stimme zurückbekommen.</p>`
-          : isDay ? `<p class="small">Bei 3 Lebenden passiert es automatisch. Ist heute aus anderem Grund der letzte Tag:</p><button class="btn sm" data-fabgo="ferryman">⛴️ Heute ist der letzte Tag</button>` : `<p class="small">Passiert automatisch am Tag mit 3 Lebenden.</p>`;
-        if (k === "doomsayer") {
-          const free = alive.filter(i => !(f.doom || []).includes(i));
-          x = (f.doom || []).length ? `<p class="small">Schon gerufen: ${f.doom.map(i => esc(fabName(i))).join(", ")}</p>` : "";
-          if (isDay && alive.length >= 4 && free.length) x += `<div class="row wrap"><select id="doomby">${opts(free)}</select><button class="btn sm danger" data-fabgo="doomsayer">☠️ ruft den Unheilsprophet</button></div>`;
-          else if (isDay && alive.length < 4) x += `<p class="small">Nur noch ${alive.length} leben – nicht mehr möglich (erst ab 4).</p>`;
-        }
-        if (k === "fiddler") x = f.fiddle ? `<p class="small">✔ Duell war: ${esc(f.fiddle)}</p>` : isDay ? `<button class="btn sm" data-fabgo="fiddler">🎻 Der Dämon fordert zum Duell</button>` : "";
+        if (k === "toymaker") { st = demonRested() ? "✔ Dämon hat verzichtet" : "⚠️ Dämon muss noch verzichten"; }
+        if (k === "ferryman") st = f.ferry ? `✔ Tag ${f.ferry}` : "automatisch bei 3 Lebenden";
+        if (k === "doomsayer") st = (f.doom || []).length ? `${f.doom.length}× gerufen` : "noch nicht gerufen";
+        if (k === "fiddler") st = f.fiddle ? "✔ Duell war" : "noch offen";
+        if (k === "buddhist") st = "Timer startet jeden Morgen";
         if (k === "revolutionary") {
-          const pair = f.revo;
-          const clash = pair && S[pair[0]] && S[pair[1]] && seatGood(S[pair[0]]) !== seatGood(S[pair[1]]);
-          x = `<div class="row wrap"><label class="small">Paar ab Platz: <select id="revosel"><option value="">– wählen –</option>${S.map((s, i) => `<option value="${i}" ${pair && pair[0] === i ? "selected" : ""}>${esc(s.name)} + ${esc(S[(i + 1) % S.length].name)}</option>`).join("")}</select></label></div>
-            ${pair ? `<p class="small">🤝 Alle wissen: <b>${esc(fabName(pair[0]))}</b> und <b>${esc(fabName(pair[1]))}</b> sind im selben Team.</p>` : ""}
-            ${clash ? `<p class="warnmsg">⚠️ Die beiden haben gerade verschiedene Gesinnungen!</p>` : ""}
+          const pair = f.revo, clash = pair && S[pair[0]] && S[pair[1]] && seatGood(S[pair[0]]) !== seatGood(S[pair[1]]);
+          need = !pair || clash;
+          st = pair ? `${esc(fabName(pair[0]))} + ${esc(fabName(pair[1]))}${clash ? " ⚠️" : ""}` : "⚠️ Paar wählen";
+          x = `${revoSelHtml()}
+            ${clash ? `<p class="warnmsg">⚠️ Die beiden haben verschiedene Gesinnungen! Tipp: Wähle das Paar schon beim Verteilen (Schritt 3) – dort tauscht die App automatisch passende Rollen.</p>` : ""}
             ${check("revolutionary", "Einer hat schon einmal falsch registriert")}`;
         }
         if (k === "duchess") {
-          if (isDay) {
-            const vis = today().duchess || [];
-            x = `<p class="small">Wer besucht heute die Herzogin? (bis zu 3)</p><div class="chips">${alive.map(i => `<button class="chip ${vis.includes(i) ? "on" : ""}" data-duch="${i}">${esc(S[i].name)}</button>`).join("")}</div>`;
-          } else {
+          if (game.phase === "day") { const v = today().duchess || []; st = `${v.length}/3 Besucher heute`; }
+          else {
             const vis = ((game.days || {})[game.nightNo - 1] || {}).duchess || [];
             const ev = vis.filter(i => S[i] && !seatGood(S[i])).length;
-            x = vis.length ? `<p class="small">Besucher von gestern: <b>${vis.map(i => esc(fabName(i))).join(", ")}</b> – davon böse: <b>${ev}</b>. Weck jeden und zeig ihm die Zahl – <b>einer</b> bekommt eine falsche Zahl.</p>` : `<p class="small">Gestern hat niemand die Herzogin besucht.</p>`;
+            need = vis.length > 0 && game.nightNo > 1;
+            st = vis.length ? `${vis.length} Besucher · ${ev} böse` : "keine Besucher";
+            if (vis.length) x = `<p class="small">Weck jeden Besucher und zeig ihm, wie viele Besucher böse sind (wahr: <b>${ev}</b>). <b>Einer</b> bekommt eine falsche Zahl.</p>
+              ${game.online || game.test ? `<div class="duchsend">${vis.map(i => `<div class="row wrap"><span>${esc(fabName(i))}</span><input type="number" min="0" max="3" value="${ev}" data-duchn="${i}" class="numin"><button class="btn sm" data-duchsend="${i}">🌐 senden</button></div>`).join("")}</div>` : ""}`;
           }
         }
         if (k === "spiritofivory") {
           const now = evilCount(), start = f.ivory || 0;
-          x = `<p class="small">Böse jetzt: <b>${now}</b> (zu Beginn ${start}).${now > start + 1 ? ` <span class="error">⚠️ Mehr als ein zusätzlicher Böser!</span>` : now === start + 1 ? " Kein weiterer Guter darf mehr böse werden." : ""}</p>`;
+          need = now > start + 1;
+          st = `Böse ${now} (Start ${start})${now > start + 1 ? " ⚠️ zu viele!" : now === start + 1 ? " – Limit erreicht" : ""}`;
         }
-        if (k === "angel") x = `<p class="small">Neue Spieler antippen:</p><div class="chips">${all.filter(i => !S[i].trav).map(i => `<button class="chip ${(f.angel || []).includes(i) ? "on" : ""}" data-angel="${i}">😇 ${esc(S[i].name)}</button>`).join("")}</div>`;
-        if (k === "fibbin") x = check("fibbin", "Falsche Info wurde schon gegeben");
-        if (k === "deusexfiasco") x = check("deusexfiasco", "Fehler schon zugegeben");
-        if (k === "hellslibrarian") x = `<p class="small">Wer trotz Bitte um Ruhe redet, bekommt den Marker „etwas Schlimmes“ – z. B. heute Nacht vergiftet oder bei der Abstimmung ohne Stimme.</p>`;
+        if (k === "angel") {
+          st = (f.angel || []).length ? `${f.angel.length} neue Spieler` : "neue Spieler markieren";
+          x = `<div class="chips">${all.filter(i => !S[i].trav).map(i => `<button class="chip ${(f.angel || []).includes(i) ? "on" : ""}" data-angel="${i}">😇 ${esc(S[i].name)}</button>`).join("")}</div>
+            <p class="small">Bei „etwas Schlimmem“: Marker ⚡ über den Spieler setzen.</p>`;
+        }
+        if (k === "hellslibrarian") x = `<p class="small">Wer trotz Bitte um Ruhe redet: Marker ⚡ „Etwas Schlimmes“ setzen – z. B. heute Nacht vergiften oder seine Stimme zählt nicht.</p>`;
+        if (k === "fibbin") { st = f.used && f.used.fibbin ? "✔ benutzt" : "noch offen"; x = check("fibbin", "Falsche Info wurde schon gegeben") + `<p class="small">Im Info-Fenster gibt es dafür einen Knopf.</p>`; }
+        if (k === "deusexfiasco") { st = f.used && f.used.deusexfiasco ? "✔ zugegeben" : "⚠️ Fehler noch offen"; x = check("deusexfiasco", "Fehler schon zugegeben"); }
         if (k === "djinn") {
           const l = djinnJinxes();
-          x = l.length ? `<details><summary class="small">🔗 ${l.length} Jinx${l.length === 1 ? "" : "es"} dieser Rollenliste – alle sehen sie</summary>${l.map(j => `<p class="small"><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("")}</details>` : `<p class="small">Auf dieser Rollenliste gibt es keine Jinxes.</p>`;
+          st = l.length ? `${l.length} Jinx${l.length === 1 ? "" : "es"} – alle sehen sie` : "keine Jinxes";
+          x = l.map(j => `<p class="small"><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("");
         }
         if (k === "stormcatcher") {
-          const good = [...new Set(scriptRoleIds())].filter(rid => ROLE_BY_ID[rid] && ["townsfolk", "outsider"].includes(ROLE_BY_ID[rid].t));
-          const holder = f.storm && S.find(s => s.role === f.storm);
-          x = `<label class="small">Genannte Rolle: <select id="stormsel"><option value="">– wählen –</option>${good.map(rid => `<option value="${rid}" ${f.storm === rid ? "selected" : ""}>${esc(roleName(rid))}</option>`).join("")}</select></label>
-            ${f.storm ? `<p class="small">${holder ? `⛈️ <b>${esc(holder.name)}</b> kann nur durch Hinrichtung sterben (die App beachtet das). Die Bösen erfahren in der ersten Nacht, wer es ist.` : "Die Rolle ist nicht im Spiel."}</p>` : ""}`;
+          const holder = stormHolder();
+          need = !f.storm;
+          st = f.storm ? `${esc(roleName(f.storm))}${holder ? ` → ${esc(holder.name)}` : " (nicht im Spiel)"}` : "⚠️ Rolle nennen";
+          x = `${stormSelHtml()}
+            ${holder ? `<p class="small">⛈️ ${esc(holder.name)} kann nur durch Hinrichtung sterben (die App beachtet das). Die Bösen sehen es in ihrer Info.</p>` : ""}`;
         }
       }
-      return `<div class="fabitem"><p>${roleChip(id)} ${esc(r.a)}</p>${x}</div>`;
+      return `<details class="fabitem" ${need ? "open" : ""}><summary>${r.ic} <b>${esc(r.de)}</b>${st ? ` <span class="fabst">${st}</span>` : ""}</summary>
+        <p class="small">${esc(r.a)}</p>${x}</details>`;
     });
-    return `<div class="box fabbox"><h4>✨ Legenden (öffentlich ansagen)</h4>${parts.join("")}</div>`;
+    return `<div class="box fabbox"><h4>✨ Legenden <span class="small">(öffentlich ansagen)</span></h4>${rows.join("")}</div>`;
+  }
+
+  function revoSelHtml() {
+    const S = game.seats, pair = fabState().revo;
+    return `<label class="small">🤝 Revolutionär – Paar ab Platz: <select id="revosel"><option value="">– wählen –</option>${S.map((s, i) => s.trav ? "" : `<option value="${i}" ${pair && pair[0] === i ? "selected" : ""}>${esc(s.name)} + ${esc(S[(i + 1) % S.length].name)}</option>`).join("")}</select></label>`;
+  }
+  function stormSelHtml() {
+    const f = fabState(), good = [...new Set(scriptRoleIds())].filter(rid => ROLE_BY_ID[rid] && ["townsfolk", "outsider"].includes(ROLE_BY_ID[rid].t));
+    return `<label class="small">⛈️ Sturmfänger – genannte Rolle: <select id="stormsel"><option value="">– wählen –</option>${good.map(rid => `<option value="${rid}" ${f.storm === rid ? "selected" : ""}>${esc(roleName(rid))}</option>`).join("")}</select></label>`;
+  }
+  // Schritt 3 (Verteilen): Revolutionär-Paar und Sturmfänger-Rolle festlegen, bevor jemand seine Rolle sieht
+  function fabledAssignHtml() {
+    if (!fab("revolutionary") && !fab("stormcatcher")) return "";
+    const f = fabState(), S = game.seats;
+    const pair = f.revo, clash = pair && S[pair[0]] && S[pair[1]] && seatGood(S[pair[0]]) !== seatGood(S[pair[1]]);
+    return `<div class="box fabassign"><h4>✨ Legenden vorbereiten</h4>
+      ${fab("revolutionary") ? `${revoSelHtml()}<p class="small">Die App tauscht Rollen, damit die beiden im selben Team sind.${clash ? " ⚠️ Gerade passt es nicht – wähle neu oder mische neu." : ""}</p>` : ""}
+      ${fab("stormcatcher") ? stormSelHtml() : ""}</div>`;
+  }
+
+  // Aktionen am Tag – im Bereich „Nominieren & Abstimmen“
+  function fabledDayHtml() {
+    if (!(game.fabled || []).length || game.phase !== "day" || game.vote) return "";
+    const f = fabState(), S = game.seats, d = today();
+    const alive = S.map((_, i) => i).filter(i => S[i].alive && !S[i].trav);
+    let h = "";
+    const req = f.req && f.req.day === game.nightNo ? f.req : null;
+    if (req && fab("doomsayer") && !(f.doom || []).includes(req.by)) h += `<div class="box nomreq">📨 <b>${esc(fabName(req.by))}</b> ruft den Unheilsprophet. <button class="btn sm danger" data-fabgo="doomreq">☠️ Wer stirbt?</button> <button class="btn sm" data-fabgo="doomno">Ablehnen</button></div>`;
+    if (fab("buddhist")) h += `<button class="btn sm" data-fabgo="buddhist">🧘 2 Min. Schweigen</button>`;
+    if (fab("ferryman") && !f.ferry) h += `<button class="btn sm" data-fabgo="ferryman">⛴️ Heute ist der letzte Tag</button>`;
+    if (fab("fiddler") && !f.fiddle) h += `<button class="btn sm" data-fabgo="fiddler">🎻 Geiger-Duell</button>`;
+    if (fab("doomsayer")) {
+      const free = alive.filter(i => !(f.doom || []).includes(i));
+      if (alive.length >= 4 && free.length) h += `<span class="row nowrap"><select id="doomby">${free.map(i => `<option value="${i}">${esc(S[i].name)}</option>`).join("")}</select><button class="btn sm danger" data-fabgo="doomsayer">☠️ ruft den Unheilsprophet</button></span>`;
+    }
+    if (fab("duchess")) {
+      const vis = d.duchess || [];
+      h += `<div class="fabduch"><span class="small">💎 Besuchen heute die Herzogin (bis 3):</span><div class="chips">${alive.map(i => `<button class="chip ${vis.includes(i) ? "on" : ""}" data-duch="${i}">${esc(S[i].name)}</button>`).join("")}</div></div>`;
+    }
+    return h ? `<div class="box fabday"><h4>✨ Legenden</h4><div class="row wrap">${h}</div></div>` : "";
   }
 
   function bindFabled() {
     const f = fabState();
-    $$("[data-fabused]").forEach(c => c.addEventListener("change", () => { f.used = f.used || {}; f.used[c.dataset.fabused] = c.checked; save(); }));
-    $$("[data-duch]").forEach(b => b.addEventListener("click", () => {
-      const d = today(), i = +b.dataset.duch;
-      const v = d.duchess || [];
-      if (v.includes(i)) d.duchess = v.filter(x => x !== i);
-      else if (v.length >= 3) { toast("Höchstens 3 Besucher pro Tag"); return; }
-      else d.duchess = [...v, i];
-      save(); renderSL();
-    }));
+    $$("[data-fabused]").forEach(c => c.addEventListener("change", () => { f.used = f.used || {}; f.used[c.dataset.fabused] = c.checked; save(); renderSL(); }));
+    $$("[data-duch]").forEach(b => b.addEventListener("click", () => { duchToggle(+b.dataset.duch); save(); renderSL(); }));
     $$("[data-angel]").forEach(b => b.addEventListener("click", () => {
       const i = +b.dataset.angel, a = f.angel || [];
       f.angel = a.includes(i) ? a.filter(x => x !== i) : [...a, i];
       save(); renderSL();
     }));
+    $$("[data-duchsend]").forEach(b => b.addEventListener("click", () => {
+      const i = +b.dataset.duchsend, n = +$(`[data-duchn="${i}"]`).value, x = game.seats[i];
+      x.infos = [...(x.infos || []), { n: game.nightNo, t: `💎 Herzogin: Von den Besuchern waren ${n} böse.` }].slice(-10);
+      hist(`💎 ${x.name} erfährt von der Herzogin: ${n} böse Besucher`);
+      save(); renderSL(); toast(`🌐 An ${x.name} gesendet`);
+    }));
     $("#revosel") && $("#revosel").addEventListener("change", e => {
       const v = e.target.value;
       f.revo = v === "" ? null : [+v, (+v + 1) % game.seats.length];
-      if (f.revo) hist(`🤝 Revolutionär: ${fabName(f.revo[0])} und ${fabName(f.revo[1])} sind im selben Team`);
+      if (f.revo) { if (game.step === "assign") revoFix(); hist(`🤝 Revolutionär: ${fabName(f.revo[0])} und ${fabName(f.revo[1])} sind im selben Team`); }
       save(); renderSL();
     });
     $("#stormsel") && $("#stormsel").addEventListener("change", e => { f.storm = e.target.value || null; save(); renderSL(); });
     $$("[data-fabgo]").forEach(b => b.addEventListener("click", () => {
       const k = b.dataset.fabgo;
-      if (k === "buddhist") {
-        game.timer = { running: true, end: Date.now() + 120000, left: 0, rang: false, label: "🧘 Buddhist: Erfahrene schweigen", endMsg: "Die 2 Minuten sind um – jetzt dürfen alle reden." };
-        unlockAudio(); save(); renderSL();
-      }
+      if (k === "buddhist") { game.timer = BUDDHA_TIMER(); unlockAudio(); save(); renderSL(); }
       if (k === "ferryman") { ferryNow(); save(); renderSL(); }
       if (k === "doomsayer") doomDialog(+$("#doomby").value);
+      if (k === "doomreq") doomDialog(f.req.by);
+      if (k === "doomno") { f.req = null; save(); renderSL(); }
       if (k === "fiddler") fiddleDialog();
     }));
+  }
+  function duchToggle(i) {
+    const d = today(), v = d.duchess || [];
+    if (v.includes(i)) d.duchess = v.filter(x => x !== i);
+    else if (v.length >= 3) { toast("Höchstens 3 Besucher pro Tag"); return false; }
+    else d.duchess = [...v, i];
+    return true;
+  }
+
+  // Nachrichten der Spieler-Handys
+  function onFabledMsg(uid, msg) {
+    const i = game.seats.findIndex(s => s.pid === uid);
+    if (i < 0 || game.phase !== "day") return;
+    const x = game.seats[i], f = fabState();
+    if (msg.k === "duchess" && fab("duchess") && x.alive) {
+      const v = today().duchess || [];
+      if (v.includes(i)) return;
+      if (!duchToggle(i)) { notice(`💎 ${x.name} wollte die Herzogin besuchen – es waren schon 3`); return; }
+      hist(`💎 ${x.name} besucht die Herzogin`, "day");
+      save(); refreshHostView(); notice(`💎 ${x.name} besucht die Herzogin`);
+    }
+    if (msg.k === "doom" && fab("doomsayer") && x.alive && !(f.doom || []).includes(i)) {
+      f.req = { by: i, day: game.nightNo };
+      save(); refreshHostView(); notice(`☠️ ${x.name} ruft den Unheilsprophet`);
+    }
   }
 
   // Unheilsprophet: Der Rufer verlangt einen Tod – der Spielleiter wählt einen Lebenden seiner Gesinnung
@@ -183,6 +316,7 @@
     $$("[data-doomkill]").forEach(c => c.addEventListener("click", () => {
       const t = S[+c.dataset.doomkill], f = fabState();
       f.doom = [...(f.doom || []), by];
+      f.req = null;
       closeModal();
       hist(`☠️ ${caller.name} ruft den Unheilsprophet – ${t.name} stirbt`, "day");
       applyDeath(t, deathRule(t));
@@ -223,13 +357,55 @@
     const out = {};
     if (fab("revolutionary") && f.revo) out.revo = f.revo;
     if (fab("djinn")) out.jinx = djinnJinxes().map(j => [j[0], j[1], j[2]]);
+    if (game.phase === "day" && game.days && game.seats.length) {
+      // Firebase speichert keine leeren Listen – darum zusätzlich ein Schalter
+      if (fab("duchess")) { out.duchOn = true; out.duch = today().duchess || []; }
+      if (fab("doomsayer")) { out.doomOn = true; out.doom = f.doom || []; out.doomOk = playerSeats().filter(x => x.alive).length >= 4; }
+    }
     return out;
   }
-  function fabledPublicHtml(p, nameOf) {
-    const x = p && p.fabx;
-    if (!x) return "";
-    let h = "";
+  // Legenden-Liste auf dem Handy: Name, Regel und was sie für mich bedeutet
+  function fabledNetbarHtml(p, nameOf) {
+    if (!p || !(p.fabled || []).length) return "";
+    const x = p.fabx || {};
+    let h = `<details class="nb-fab"><summary>✨ Legenden: ${p.fabled.map(id => `${(ROLE_BY_ID[id] || {}).ic || ""} ${esc(roleName(id))}`).join(", ")}</summary>
+      ${p.fabled.map(id => `<p><b>${(ROLE_BY_ID[id] || {}).ic || ""} ${esc(roleName(id))}:</b> ${esc(ROLE_BY_ID[id] ? ROLE_BY_ID[id].a : "")}${FAB_PLAYER[id] ? `<br><span class="small">👉 ${esc(FAB_PLAYER[id])}</span>` : ""}</p>`).join("")}
+      ${(x.jinx || []).length ? `<p class="small"><b>🧞 Jinxes dieser Rollenliste:</b></p>${x.jinx.map(j => `<p class="small"><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("")}` : ""}
+    </details>`;
     if (x.revo) h += `<p class="small">🤝 Revolutionär: <b>${esc(nameOf(x.revo[0]))}</b> und <b>${esc(nameOf(x.revo[1]))}</b> sind im selben Team.</p>`;
-    if ((x.jinx || []).length) h += `<details class="small"><summary>🧞 Dschinn: ${x.jinx.length} Jinx${x.jinx.length === 1 ? "" : "es"} dieser Rollenliste</summary>${x.jinx.map(j => `<p><b>${esc(roleName(j[0]))} + ${esc(roleName(j[1]))}:</b> ${esc(j[2])}</p>`).join("")}</details>`;
     return h;
+  }
+  // Knöpfe auf dem Spieler-Handy (Herzogin besuchen, Unheilsprophet rufen)
+  function fabledPhoneHtml(mine) {
+    const ps = pubState, x = ps && ps.fabx;
+    if (!x || ps.phase !== "day" || !mine || mine.s === undefined || !store.get("botc.online", null)) return "";
+    const me = (ps.seats || [])[mine.s];
+    if (!me || !me.a) return "";
+    let h = "";
+    const duch = x.duch || [], doom = x.doom || [];
+    if (x.duchOn) h += (duch.includes(mine.s) ? `<p class="small">💎 Du besuchst heute die Herzogin – nachts erfährst du eine Zahl.</p>`
+      : duch.length >= 3 ? `<p class="small">💎 Die Herzogin hat heute schon 3 Besucher.</p>`
+      : `<button class="btn" data-fabphone="duchess">💎 Herzogin besuchen <small>(${duch.length}/3)</small></button>`);
+    if (x.doomOn && x.doomOk && !doom.includes(mine.s)) h += `<button class="btn danger" data-fabphone="doom">☠️ Unheilsprophet rufen</button><p class="small">Sag es laut – dann stirbt jemand aus <b>deinem</b> Team. Nur einmal im Spiel.</p>`;
+    return h ? `<section class="panel pvote"><h2>✨ Legenden</h2><div class="row wrap">${h}</div></section>` : "";
+  }
+  function bindFabledPhone() {
+    $$("[data-fabphone]").forEach(b => b.addEventListener("click", async () => {
+      const k = b.dataset.fabphone;
+      if (k === "doom" && !confirm("Wirklich den Unheilsprophet rufen? Dann stirbt jemand aus deinem Team.")) return;
+      const ok = await sendToHost({ type: "fabled", k });
+      toast(ok ? (k === "doom" ? "☠️ Gesendet – der Spielleiter entscheidet" : "💎 Du besuchst die Herzogin") : "Keine Verbindung – sag es am Tisch.");
+    }));
+  }
+
+  // Einrichtung: passende Legenden vorschlagen
+  function fabledSuggestHtml() {
+    const tips = [];
+    const has = id => (game.fabled || []).includes(id);
+    if (game.count < 7 && !has("f_toymaker")) tips.push(["f_toymaker", `Nur ${game.count} Spieler: Ohne Spielzeugmacher erfahren die Bösen nichts voneinander.`]);
+    if (djinnJinxes().length && !has("f_djinn")) tips.push(["f_djinn", `Auf der Rollenliste gibt es ${djinnJinxes().length} Jinx${djinnJinxes().length === 1 ? "" : "es"} – der Dschinn macht sie für alle bekannt.`]);
+    const evilMakers = ["mezepheles", "goon", "snakecharmer", "fanggu", "pithag", "bountyhunter", "cultleader"];
+    if (game.selected.some(id => evilMakers.includes(id)) && !has("f_spiritofivory")) tips.push(["f_spiritofivory", "Eine Rolle kann Gute böse machen – der Geist aus Elfenbein begrenzt das auf einen."]);
+    if (!has("f_angel") && !has("f_buddhist")) tips.push(["f_buddhist", "Neulinge dabei? Der Buddhist gibt ihnen jeden Morgen 2 Minuten zum Reden (oder der Engel schützt sie)."]);
+    return tips.length ? `<div class="box fabtips"><p class="small"><b>💡 Passend für eure Runde:</b></p>${tips.map(([id, t]) => `<p class="small"><button class="chip" data-fabled="${id}">${ROLE_BY_ID[id].ic} ${esc(ROLE_BY_ID[id].de)}</button> ${esc(t)}</p>`).join("")}</div>` : "";
   }

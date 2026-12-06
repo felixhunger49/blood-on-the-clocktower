@@ -710,8 +710,16 @@ body.tvmode main, body.tvmode #view { max-width: none; padding: 0; margin: 0; }
 .tv-reveal .dead { opacity: .6; }
 .tvlink { word-break: break-all; font-size: .8rem; }
 /* ===== Legenden ===== */
-.fabbox .fabitem { border-top: 1px solid var(--line); padding: .4rem 0; }
+.fabbox .fabitem { border-top: 1px solid var(--line); padding: .35rem 0; }
 .fabbox .fabitem:first-of-type { border-top: 0; }
-.fabbox .fabitem > p:first-child { margin: 0 0 .3rem; }
+.fabbox .fabitem summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: baseline; }
+.fabst { font-size: .8rem; color: var(--muted); margin-left: auto; }
+.fabday .row { align-items: center; }
+.fabduch { flex-basis: 100%; }
+.row.nowrap { flex-wrap: nowrap; gap: .3rem; }
+.numin { width: 3.5rem; }
+.nb-fab summary { cursor: pointer; font-size: .85rem; }
+.nb-fab p { font-size: .85rem; margin: .3rem 0; }
+.fabtips { margin: .5rem 0; }
 .fabchk { display: flex; gap: .4rem; align-items: center; font-size: .85rem; }
 .tv-fab { font-size: 2vmin; }

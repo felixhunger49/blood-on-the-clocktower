@@ -281,7 +281,7 @@
     game.selected = []; game.bluffs = [];
     save(); closeModal(); renderSL();
     if (unknown.length) unknownRolesModal(unknown.map(u => ({ ...u, done: null })));
-    if (!unknown.length) toast(`📥 ${game.script.length} Rollen übernommen${hb.length ? ` (davon ${hb.length} Homebrew ✳️)` : ""}${fab.length ? ` + ${fab.length} Fabelwesen/Lorics` : ""}${unknown.length ? ` – unbekannt: ${unknown.slice(0, 5).map(u => u.name).join(", ")}${unknown.length > 5 ? " …" : ""}` : ""}`);
+    if (!unknown.length) toast(`📥 ${game.script.length} Rollen übernommen${hb.length ? ` (davon ${hb.length} Homebrew ✳️)` : ""}${fab.length ? ` + ${fab.length} Legenden/Lorics` : ""}${unknown.length ? ` – unbekannt: ${unknown.slice(0, 5).map(u => u.name).join(", ")}${unknown.length > 5 ? " …" : ""}` : ""}`);
     return null;
   }
 

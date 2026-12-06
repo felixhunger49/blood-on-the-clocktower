@@ -160,6 +160,7 @@
       if (x.m && !x.m.length && !x.d) evil += `<p>Du hast keine Schergen.</p>`;
       if (x.l) evil += `<p>Der Wahnsinnige (glaubt, Dämon zu sein): <b>${esc(x.l)}</b></p>`;
       if (x.mo) evil += `<p>Deine Marionette (glaubt, gut zu sein): <b>${esc(x.mo)}</b></p>`;
+      if (x.st) evil += `<p>⛈️ Vom Sturmfänger geschützt (stirbt nur durch Hinrichtung): <b>${esc(x.st)}</b></p>`;
       if (x.b && x.b.length) evil += `<p>Deine Bluffs <span class="small">(nicht im Spiel)</span>: ${x.b.map(id => `<b class="bluffchip">${ROLE_BY_ID[id].ic} ${esc(roleName(id))}</b>`).join(" ")}</p>
         <details class="bluffmore"><summary class="small">Fähigkeiten der Bluffs</summary><ul class="bluffs">${x.b.map(id => `<li><b>${esc(roleName(id))}:</b> <span class="small">${esc(ROLE_BY_ID[id].a)}</span></li>`).join("")}</ul></details>`;
       evil += `</div>`;

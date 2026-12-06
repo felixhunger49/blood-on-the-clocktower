@@ -273,8 +273,9 @@
     const lunatic = ps.find(s => s.role === "lunatic");
     const mario = ps.find(s => s.role === "marionette");
     if (seat.role === "marionette") return undefined;
-    if (t === "minion") { const sb = snitchBluffs(); return { d: demon && demon.name, m: minions.filter(s => s !== seat).map(s => s.name), ...(sb ? { b: sb } : {}) }; }
-    if (t === "demon") return { m: minions.map(s => s.name), b: game.bluffs, l: lunatic && lunatic.name, mo: mario && mario.name };
+    const st = stormInfo();
+    if (t === "minion") { const sb = snitchBluffs(); return { d: demon && demon.name, m: minions.filter(s => s !== seat).map(s => s.name), ...(sb ? { b: sb } : {}), ...(st ? { st } : {}) }; }
+    if (t === "demon") return { m: minions.map(s => s.name), b: game.bluffs, l: lunatic && lunatic.name, mo: mario && mario.name, ...(st ? { st } : {}) };
     if (seat.role === "lunatic") {
       // Der Wahnsinnige bekommt plausible, aber falsche Schergen.
       const fake = pick(ps.filter(s => s !== seat), minions.length).map(s => s.name);

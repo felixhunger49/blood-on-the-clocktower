@@ -119,6 +119,7 @@
           <div class="row wrap"><button class="btn primary" id="nomok">✅ Zulassen</button><button class="btn" id="nomno">Ablehnen</button></div></div>` : ""}
         ${yaggaDayHtml()}
         ${mezDayHtml()}
+        ${fabledDayHtml()}
         ${body}
         ${noms ? `<h3>Nominierungen heute</h3><ul class="nomlist">${noms}</ul>` : ""}
         ${exileHtml(day)}

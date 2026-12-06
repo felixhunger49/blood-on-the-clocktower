@@ -20,8 +20,8 @@ const EDITIONS = {
   bmr: { name: "Bad Moon Rising", de: "Blutmond", desc: "Für Fortgeschrittene. Viele Tode, viele Schutzfähigkeiten und vier verschiedene Dämonen. Wenig Information, viel Chaos." },
   snv: { name: "Sects & Violets", de: "Sekten & Veilchen", desc: "Für Erfahrene. Rollen wechseln, Spieler werden „verrückt“, Informationen sind verschachtelt. Sehr viel Bluffen." },
   exp: { name: "Experimentelle Rollen", de: "Auswahl der beliebtesten", desc: "Zusätzliche offizielle Rollen außerhalb der Boxen – für eigene Rollenlisten.", extra: true },
-  fabled: { name: "Fabelwesen", de: "für den Spielleiter", desc: "Sonderregeln, die der Spielleiter öffentlich ins Spiel bringt.", extra: true },
-  loric: { name: "Lorics", de: "Spielleiter-Regeln, die das Spiel verändern", desc: "Wie Fabelwesen: Sonderregeln, die das ganze Spiel verändern. Sie können nicht sterben.", extra: true },
+  fabled: { name: "Legenden", de: "für den Spielleiter", desc: "Sonderregeln (Fabelwesen), die der Spielleiter öffentlich ins Spiel bringt.", extra: true },
+  loric: { name: "Lorics", de: "Spielleiter-Regeln, die das Spiel verändern", desc: "Wie Legenden: Sonderregeln, die das ganze Spiel verändern. Sie können nicht sterben.", extra: true },
   homebrew: { name: "Homebrew", de: "eigene Rollen", desc: "Selbst erfundene Rollen – aus importierten Skripten oder in der App erstellt.", extra: true },
   custom: { name: "Eigene Liste", de: "selbst zusammengestellt", desc: "Stelle aus allen Rollen deine eigene Rollenliste zusammen.", extra: true }
 };
@@ -34,7 +34,7 @@ const TEAMS = {
   minion: { name: "Scherge", plural: "Schergen", good: false },
   demon: { name: "Dämon", plural: "Dämonen", good: false },
   traveller: { name: "Reisender", plural: "Reisende", good: null },
-  fabled: { name: "Fabelwesen", plural: "Fabelwesen", good: null }
+  fabled: { name: "Legende", plural: "Legenden", good: null }
 };
 
 const ROLES = [
@@ -698,7 +698,7 @@ const ROLES = [
     tip: "Wähle Rollen, die öffentlich behauptet wurden.",
     n: "Der Ojo wählt eine Rolle: Ihr Besitzer stirbt. Nicht im Spiel: Du wählst, wer stirbt." },
 
-  // ================= FABELWESEN (nur für den Spielleiter) =================
+  // ================= LEGENDEN / FABELWESEN (nur für den Spielleiter) =================
   { id: "f_toymaker", de: "Spielzeugmacher", en: "Toymaker", t: "fabled", ed: "fabled",
     a: "Der Dämon darf darauf verzichten anzugreifen und muss das mindestens einmal tun. Böse Spieler bekommen ihre normalen Start-Infos.",
     e: "Ideal für kleine Runden: Die Bösen lernen sich auch bei 5–6 Spielern kennen, dafür lässt der Dämon mindestens eine Nacht aus." },

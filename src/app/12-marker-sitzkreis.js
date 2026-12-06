@@ -6,7 +6,9 @@
   function markersInPlay() {
     const ids = new Set();
     game.seats.forEach(x => { ids.add(x.role); ids.add(shownRole(x.role)); if (x.gained) ids.add(x.gained); });
-    return Object.entries(ROLE_MARKERS).filter(([r]) => ids.has(r)).flatMap(([r, list]) => list.map(m => ({ ...m, role: r })));
+    (game.fabled || []).forEach(id => ids.add(id));
+    const seen = new Set();
+    return Object.entries(ROLE_MARKERS).filter(([r]) => ids.has(r)).flatMap(([r, list]) => list.map(m => ({ ...m, role: r }))).filter(m => !seen.has(m.k) && seen.add(m.k));
   }
   // Erklärungen für die anderen Zustände im Spieler-Fenster
   const STATUS_HELP = {

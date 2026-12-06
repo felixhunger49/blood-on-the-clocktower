@@ -154,8 +154,7 @@
     const p = pubState;
     const seats = (p && p.seats) || [];
     return `<section class="panel netbar">
-      ${p && (p.fabled || []).length ? `<p class="small">✨ Legenden: ${p.fabled.map(id => `<b>${esc(roleName(id))}</b> – ${esc(ROLE_BY_ID[id] ? ROLE_BY_ID[id].a : "")}`).join("<br>")}</p>` : ""}
-      ${fabledPublicHtml(p, k => seats[k] ? seats[k].n : "?")}
+      ${fabledNetbarHtml(p, k => seats[k] ? seats[k].n : "?")}
       <div class="nb-top">${netDot()}<b>Raum ${esc(on.code)}</b><span>· ${esc(on.name)}</span>${p && p.started ? `<span>· 🌙 Nacht ${p.nightNo}</span>` : ""}</div>
       ${seats.length ? `<details class="nb-players" ${netbarOpen ? "open" : ""}><summary>Mitspieler (${seats.filter(s => s.a).length} von ${seats.length} leben)</summary>
         <p class="small">${"wakeLock" in navigator ? "🔆 Der Bildschirm bleibt an, solange du im Spiel bist – so verpasst du nachts nichts." : "⚠️ Dieses Handy kann den Bildschirm nicht selbst wach halten. Stell die automatische Sperre für das Spiel aus."}</p>

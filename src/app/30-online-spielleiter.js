@@ -286,6 +286,7 @@
     if (!game.online && !game.test) return;
     if (msg.type === "action") return onPlayerAction(uid, msg);
     if (msg.type === "nominate" || msg.type === "vote") return onPhoneVote(uid, msg);
+    if (msg.type === "fabled") return onFabledMsg(uid, msg);
     if (msg.type !== "pick" || !ROLE_BY_ID[msg.pick]) return;
     const i = game.seats.findIndex(s => s.pid === uid);
     const name = i >= 0 ? game.seats[i].name : (lobby[uid] && lobby[uid].name) || "?";
