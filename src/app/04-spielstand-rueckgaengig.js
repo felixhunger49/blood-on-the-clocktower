@@ -276,13 +276,15 @@
     const st = stormInfo();
     if (t === "minion") { const sb = snitchBluffs(); return { d: demon && demon.name, m: minions.filter(s => s !== seat).map(s => s.name), ...(sb ? { b: sb } : {}), ...(st ? { st } : {}) }; }
     if (t === "demon") return { m: minions.map(s => s.name), b: game.bluffs, l: lunatic && lunatic.name, mo: mario && mario.name, ...(st ? { st } : {}) };
-    if (seat.role === "lunatic") {
-      // Der Wahnsinnige bekommt plausible, aber falsche Schergen.
-      const fake = pick(ps.filter(s => s !== seat), minions.length).map(s => s.name);
-      if (!seat.fake || seat.fake.length !== fake.length) { seat.fake = fake; save(); }
-      return { m: seat.fake, b: game.bluffs };
-    }
+    if (seat.role === "lunatic") return { m: lunaticFake(seat), b: game.bluffs };
     return undefined;
+  }
+
+  // Der Wahnsinnige bekommt plausible, aber falsche Schergen – so viele, wie es Schergen gibt (Marionette mitgezählt)
+  function lunaticFake(seat) {
+    const ps = playerSeats(), n = ps.filter(s => ROLE_BY_ID[s.role].t === "minion").length;
+    if (!seat.fake || seat.fake.length !== n || seat.fake.some(nm => !ps.some(s => s.name === nm))) { seat.fake = pick(ps.filter(s => s !== seat), n).map(s => s.name); save(); }
+    return seat.fake;
   }
 
   function seatInfo(seat, i) {

@@ -741,13 +741,15 @@
     const st = stormInfo();
     if (t === "minion") { const sb = snitchBluffs(); return { d: demon && demon.name, m: minions.filter(s => s !== seat).map(s => s.name), ...(sb ? { b: sb } : {}), ...(st ? { st } : {}) }; }
     if (t === "demon") return { m: minions.map(s => s.name), b: game.bluffs, l: lunatic && lunatic.name, mo: mario && mario.name, ...(st ? { st } : {}) };
-    if (seat.role === "lunatic") {
-      // Der Wahnsinnige bekommt plausible, aber falsche Schergen.
-      const fake = pick(ps.filter(s => s !== seat), minions.length).map(s => s.name);
-      if (!seat.fake || seat.fake.length !== fake.length) { seat.fake = fake; save(); }
-      return { m: seat.fake, b: game.bluffs };
-    }
+    if (seat.role === "lunatic") return { m: lunaticFake(seat), b: game.bluffs };
     return undefined;
+  }
+
+  // Der Wahnsinnige bekommt plausible, aber falsche Schergen – so viele, wie es Schergen gibt (Marionette mitgezählt)
+  function lunaticFake(seat) {
+    const ps = playerSeats(), n = ps.filter(s => ROLE_BY_ID[s.role].t === "minion").length;
+    if (!seat.fake || seat.fake.length !== n || seat.fake.some(nm => !ps.some(s => s.name === nm))) { seat.fake = pick(ps.filter(s => s !== seat), n).map(s => s.name); save(); }
+    return seat.fake;
   }
 
   function seatInfo(seat, i) {
@@ -1091,7 +1093,8 @@
         : canniIdle ? (canni && canni.gained ? `🍖 Hat gerade die Fähigkeit: ${roleName(canni.gained)}${canni.canniFake ? " (Schein-Fähigkeit – vergiftet)" : ""}. ${(ROLE_BY_ID[canni.gained] || {})[key] ? "Wird bei diesem Schritt geweckt." : "Diese Fähigkeit hat heute Nacht keine Aktion."}` : "🍖 Noch keine Fähigkeit – die bekommt er erst, wenn jemand durch Hinrichtung stirbt.")
         : notTriggered ? (["ravenkeeper", "sage"].includes(id) ? "Nur wenn er heute Nacht stirbt (z. B. durch den Dämon) – nicht wecken." : "Nur wenn er gerade gestorben ist – nicht wecken.")
         : "Fähigkeit schon benutzt – nicht mehr wecken.";
-      steps.push({ id, name: `${role.ic} ${role.de}`, text: role[key], who, t: role.t, inactive, why, mark: allDead || allKilled ? "💀" : "✔", once: ONCE_PER_GAME.includes(id) });
+      const lunWho = id === "lunatic" && game.nightNo === 1 && evilInfoAllowed() ? holders.filter(s => s.role === "lunatic").map(s => ` · Zeig als „Schergen“: <b>${lunaticFake(s).map(esc).join(", ")}</b> · Bluffs: ${game.bluffs.map(b => esc(roleName(b))).join(", ")}`).join("") : "";
+      steps.push({ id, name: `${role.ic} ${role.de}`, text: role[key], who: who + lunWho, t: role.t, inactive, why, mark: allDead || allKilled ? "💀" : "✔", once: ONCE_PER_GAME.includes(id) });
     });
     const done = game.done[game.nightNo] || [];
     let banner = "";
