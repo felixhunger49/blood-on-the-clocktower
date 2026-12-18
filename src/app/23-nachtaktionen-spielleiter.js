@@ -261,7 +261,7 @@
     notice(text);
   }
 
-  // Schläger: Der erste Spieler, der ihn nachts mit seiner Fähigkeit wählt, ist bis zur Dämmerung betrunken,
+  // Schläger: Der erste Spieler, der ihn nachts mit seiner Fähigkeit wählt, ist bis zur Abenddämmerung betrunken,
   // und der Schläger nimmt dessen Gesinnung an.
   function goonCheck(i, r) {
     const x = game.seats[i];

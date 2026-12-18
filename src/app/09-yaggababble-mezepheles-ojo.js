@@ -228,11 +228,11 @@
   // Wirkungen zu Beginn einer Nacht
   function nightStartEffects() {
     const n = game.nightNo, S = game.seats;
-    // Xaan: In Nacht X sind alle Dorfbewohner bis zur Dämmerung vergiftet
+    // Xaan: In Nacht X sind alle Dorfbewohner bis zur Abenddämmerung vergiftet
     const xa = S.find(x => x.role === "xaan" && x.alive && !impaired(x));
     if (xa && game.xaanX && game.xaanX === n) {
       S.forEach((x, k) => { if (ROLE_BY_ID[x.role].t === "townsfolk" && !(x.marks || []).includes("poison")) { x.marks = [...(x.marks || []), "poison"]; } });
-      hist(`🌘 Xaan: Nacht ${n} – alle Dorfbewohner sind bis zur Dämmerung vergiftet`, "night");
+      hist(`🌘 Xaan: Nacht ${n} – alle Dorfbewohner sind bis zur Abenddämmerung vergiftet`, "night");
       setTimeout(() => toast(`🌘 Xaan: Heute Nacht (Nacht ${n}) sind alle Dorfbewohner vergiftet`), 600);
     }
     // Mezepheles: Wer das Wort gesagt hat, wird jetzt böse

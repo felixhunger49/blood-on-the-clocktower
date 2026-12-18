@@ -189,7 +189,7 @@
         const list = [...seen.entries()];
         const mj = ["drunk", "marionette"].filter(inPlayRole).map(roleName);
         if (mj.length) list.push(["🔗 Jinx", `Hat ${mj.join("/")} heute falsche Info bekommen, zähle das mit`]);
-        return { t: String(list.length - (mj.length ? 1 : 0)), text: `${list.length}${list.length ? " – " + list.map(([n, w]) => `${n}: ${w}`).join("; ") : " – seit der letzten Dämmerung hat alles normal funktioniert"}. Prüfe, ob etwas fehlt (z. B. Spion/Einsiedler falsch registriert).` };
+        return { t: String(list.length - (mj.length ? 1 : 0)), text: `${list.length}${list.length ? " – " + list.map(([n, w]) => `${n}: ${w}`).join("; ") : " – seit der letzten Morgendämmerung hat alles normal funktioniert"}. Prüfe, ob etwas fehlt (z. B. Spion/Einsiedler falsch registriert).` };
       }
       case "towncrier": {
         const day = (game.days || {})[game.nightNo - 1];

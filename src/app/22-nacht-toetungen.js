@@ -35,7 +35,7 @@
     { k: "a_soldier", cat: "Passiv", like: "soldier", text: "Du bist vor dem Dämon geschützt." },
     { k: "a_raven", cat: "Passiv", like: "ravenkeeper", text: "Stirbst du nachts, wirst du geweckt und erfährst die Rolle eines Spielers deiner Wahl." },
     { k: "a_mayor", cat: "Passiv", like: "mayor", text: "Leben nur noch 3 Spieler und gibt es keine Hinrichtung, gewinnt dein Team. Stirbst du nachts, stirbt vielleicht ein anderer." },
-    { k: "a_drunkmin", cat: "Wirkung", pick: true, text: "Jede Nacht wählst du einen Spieler: Ist er ein Scherge, ist er bis zur Dämmerung betrunken." }
+    { k: "a_drunkmin", cat: "Wirkung", pick: true, text: "Jede Nacht wählst du einen Spieler: Ist er ein Scherge, ist er bis zur Abenddämmerung betrunken." }
   ];
   const amnIdea = k => AMNESIAC_IDEAS.find(x => x.k === k);
 

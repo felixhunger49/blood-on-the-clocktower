@@ -1954,11 +1954,11 @@
   // Wirkungen zu Beginn einer Nacht
   function nightStartEffects() {
     const n = game.nightNo, S = game.seats;
-    // Xaan: In Nacht X sind alle Dorfbewohner bis zur Dämmerung vergiftet
+    // Xaan: In Nacht X sind alle Dorfbewohner bis zur Abenddämmerung vergiftet
     const xa = S.find(x => x.role === "xaan" && x.alive && !impaired(x));
     if (xa && game.xaanX && game.xaanX === n) {
       S.forEach((x, k) => { if (ROLE_BY_ID[x.role].t === "townsfolk" && !(x.marks || []).includes("poison")) { x.marks = [...(x.marks || []), "poison"]; } });
-      hist(`🌘 Xaan: Nacht ${n} – alle Dorfbewohner sind bis zur Dämmerung vergiftet`, "night");
+      hist(`🌘 Xaan: Nacht ${n} – alle Dorfbewohner sind bis zur Abenddämmerung vergiftet`, "night");
       setTimeout(() => toast(`🌘 Xaan: Heute Nacht (Nacht ${n}) sind alle Dorfbewohner vergiftet`), 600);
     }
     // Mezepheles: Wer das Wort gesagt hat, wird jetzt böse
@@ -4411,7 +4411,7 @@
     { k: "a_soldier", cat: "Passiv", like: "soldier", text: "Du bist vor dem Dämon geschützt." },
     { k: "a_raven", cat: "Passiv", like: "ravenkeeper", text: "Stirbst du nachts, wirst du geweckt und erfährst die Rolle eines Spielers deiner Wahl." },
     { k: "a_mayor", cat: "Passiv", like: "mayor", text: "Leben nur noch 3 Spieler und gibt es keine Hinrichtung, gewinnt dein Team. Stirbst du nachts, stirbt vielleicht ein anderer." },
-    { k: "a_drunkmin", cat: "Wirkung", pick: true, text: "Jede Nacht wählst du einen Spieler: Ist er ein Scherge, ist er bis zur Dämmerung betrunken." }
+    { k: "a_drunkmin", cat: "Wirkung", pick: true, text: "Jede Nacht wählst du einen Spieler: Ist er ein Scherge, ist er bis zur Abenddämmerung betrunken." }
   ];
   const amnIdea = k => AMNESIAC_IDEAS.find(x => x.k === k);
 
@@ -5161,7 +5161,7 @@
     notice(text);
   }
 
-  // Schläger: Der erste Spieler, der ihn nachts mit seiner Fähigkeit wählt, ist bis zur Dämmerung betrunken,
+  // Schläger: Der erste Spieler, der ihn nachts mit seiner Fähigkeit wählt, ist bis zur Abenddämmerung betrunken,
   // und der Schläger nimmt dessen Gesinnung an.
   function goonCheck(i, r) {
     const x = game.seats[i];
@@ -5629,7 +5629,7 @@
         const list = [...seen.entries()];
         const mj = ["drunk", "marionette"].filter(inPlayRole).map(roleName);
         if (mj.length) list.push(["🔗 Jinx", `Hat ${mj.join("/")} heute falsche Info bekommen, zähle das mit`]);
-        return { t: String(list.length - (mj.length ? 1 : 0)), text: `${list.length}${list.length ? " – " + list.map(([n, w]) => `${n}: ${w}`).join("; ") : " – seit der letzten Dämmerung hat alles normal funktioniert"}. Prüfe, ob etwas fehlt (z. B. Spion/Einsiedler falsch registriert).` };
+        return { t: String(list.length - (mj.length ? 1 : 0)), text: `${list.length}${list.length ? " – " + list.map(([n, w]) => `${n}: ${w}`).join("; ") : " – seit der letzten Morgendämmerung hat alles normal funktioniert"}. Prüfe, ob etwas fehlt (z. B. Spion/Einsiedler falsch registriert).` };
       }
       case "towncrier": {
         const day = (game.days || {})[game.nightNo - 1];
