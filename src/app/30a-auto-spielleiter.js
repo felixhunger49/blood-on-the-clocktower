@@ -194,8 +194,8 @@
   // ---------- Infos ausrechnen ----------
   // Spion und Einsiedler „registrieren“ manchmal falsch – sonst entscheidet das der Spielleiter, hier der Zufall.
   const MISREG = 0.35;
-  // Säufer und vergiftete Spieler bekommen meistens eine falsche Info
-  const LIE = 0.75;
+  // Säufer und vergiftete Spieler bekommen immer eine falsche Info
+  const LIE = 1;
   function fakeRole(t, not) {
     const pool = ROLES.filter(r => inEd(r, autoEd()) && r.t === t && !(not || []).includes(r.id));
     const free = pool.filter(r => !game.seats.some(y => y.role === r.id));
@@ -223,7 +223,12 @@
       case "washerwoman": case "librarian": case "investigator": {
         const T = { washerwoman: "townsfolk", librarian: "outsider", investigator: "minion" }[step];
         let right, role;
-        if (lie) { right = rnd(others); role = fakeRole(T, [S[right].role]); }
+        if (lie) {
+          // Falsch: eine Rolle, die keiner der beiden gezeigten Spieler hat
+          role = fakeRole(T);
+          const p = shuffle(others.filter(k => S[k].role !== role)).slice(0, 2);
+          return { r: [role], t: `einer von: ${p.map(nm).join(", ")}`, lie };
+        }
         else {
           const c = others.filter(k => regOf(k, cache).type === T);
           if (!c.length) return { r: [], t: "0 – keiner der Mitspieler hat eine solche Rolle." };
