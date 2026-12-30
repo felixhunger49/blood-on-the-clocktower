@@ -89,7 +89,12 @@
   function autoNightBegin() {
     const A = game.auto;
     // Die Scharlachrote Frau erfährt sofort, dass sie jetzt der Dämon ist (steht auf ihrer Karte)
-    game.seats.forEach(x => { if (x.swPending) { x.swPending = false; hist(`💋 ${x.name} erfährt: Du bist ${roleName(x.role)}`, "night"); } });
+    game.seats.forEach(x => {
+      if (!x.swPending) return;
+      x.swPending = false;
+      x.infos = [...(x.infos || []), { n: game.nightNo, r: [x.role], t: "💋 Der Dämon ist gestorben – du bist jetzt der Dämon!" }].slice(-10);
+      hist(`💋 ${x.name} erfährt: Du bist ${roleName(x.role)}`, "night");
+    });
     game.asks = {}; game.wakes = {}; game.seq = null; game.tableNight = null;
     const S = game.seats;
     // Wer ist heute (am Tag) gestorben? (Pate, Zombuul)
@@ -152,6 +157,22 @@
           autoStoreInfo(i, step, inf);
           plan[i] = { wake: { step, r: inf.r, t: inf.t } };
         });
+      });
+      // Erste Nacht: Schergen und Dämon erfahren, wer zu ihrem Team gehört (ab 7 Spielern, wie im Regelheft)
+      if (n === 1) S.forEach((x, i) => {
+        if (!x.pid || !x.alive) return;
+        const ev = evilInfoFor(x);
+        if (!ev || ev.tr) return;
+        const demonLike = x.role === "lunatic" || ROLE_BY_ID[x.role].t === "demon";
+        const parts = [];
+        if (ev.d) parts.push(`😈 Dein Dämon: ${ev.d}.`);
+        if (demonLike) parts.push((ev.m || []).length ? `🦹 Deine Schergen: ${ev.m.join(", ")}.` : "Du hast keine Schergen.");
+        else parts.push((ev.m || []).length ? `🦹 Deine Mitschergen: ${ev.m.join(", ")}.` : "Du bist der einzige Scherge.");
+        if (ev.l) parts.push(`🤪 Der Wahnsinnige ist ${ev.l} – er glaubt, er sei der Dämon.`);
+        if ((ev.b || []).length) parts.push("🎭 Die Rollen oben sind nicht im Spiel – gut zum Bluffen.");
+        const t = "Dein Team: " + parts.join(" ");
+        if (plan[i] && plan[i].wake) { plan[i].wake.t = t + " · " + plan[i].wake.t; plan[i].wake.r = [...(ev.b || []), ...(plan[i].wake.r || [])]; }
+        else if (!plan[i]) plan[i] = { wake: { step: shownRole(x.role), r: ev.b || [], t } };
       });
       // Der Dämon erfährt, wen der Wahnsinnige gewählt hat und ob der Exorzist ihn gefunden hat
       S.forEach((x, d) => {
