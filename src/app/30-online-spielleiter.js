@@ -288,7 +288,7 @@
     if (!game.online && !game.test) return;
     // Auto-Spielleiter: Spielleiter-Meldungen bleiben stumm (das Gerät gehört einem Mitspieler)
     if (autoOn() && !hushed) return hush(onPlayerMessage)(uid, msg);
-    if (msg.type === "ready" || msg.type === "slay") return autoMsg(uid, msg);
+    if (["ready", "slay", "moon", "gossip"].includes(msg.type)) return autoMsg(uid, msg);
     if (msg.type === "action") return onPlayerAction(uid, msg);
     if (msg.type === "nominate" || msg.type === "vote") return onPhoneVote(uid, msg);
     if (msg.type === "fabled") return onFabledMsg(uid, msg);

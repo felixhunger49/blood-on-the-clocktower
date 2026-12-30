@@ -304,6 +304,7 @@
     const wk = (game.wakes || {})[i];
     if ((tableOn() || autoNight()) && wk && wk.night === game.nightNo && !wk.done) info.wk = { id: wk.id, step: seat.role === "amnesiac" ? "amnesiac" : wk.step, r: wk.r, t: wk.t };
     if (seat.role === "amnesiac" && seat.amn && seat.amn.known) info.amk = seat.amn.text;
+    if (seat.mcPending) info.mc = 1;
     return info;
   }
   function seatCode(seat, i) {

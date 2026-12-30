@@ -776,6 +776,7 @@
     const wk = (game.wakes || {})[i];
     if ((tableOn() || autoNight()) && wk && wk.night === game.nightNo && !wk.done) info.wk = { id: wk.id, step: seat.role === "amnesiac" ? "amnesiac" : wk.step, r: wk.r, t: wk.t };
     if (seat.role === "amnesiac" && seat.amn && seat.amn.known) info.amk = seat.amn.text;
+    if (seat.mcPending) info.mc = 1;
     return info;
   }
   function seatCode(seat, i) {
@@ -1906,6 +1907,8 @@
   function deathTriggers(x) {
     const i = game.seats.indexOf(x);
     if (i < 0 || x.alive) return;
+    // Auto-Spielleiter: Das Mondkind wählt selbst auf dem Handy
+    if (autoOn()) { if (x.role === "moonchild" && !x.mcUsed && !impaired(x)) { x.mcUsed = true; x.mcPending = true; save(); } return; }
     if (x.role === "moonchild" && !x.mcUsed && !impaired(x)) { x.mcUsed = true; whenFree(() => moonchildModal(i)); }
     if (x.role === "sweetheart" && !x.shUsed && !impaired(x)) { x.shUsed = true; whenFree(() => sweetheartModal(i)); }
   }
@@ -6587,7 +6590,7 @@
     if (!game.online && !game.test) return;
     // Auto-Spielleiter: Spielleiter-Meldungen bleiben stumm (das Gerät gehört einem Mitspieler)
     if (autoOn() && !hushed) return hush(onPlayerMessage)(uid, msg);
-    if (msg.type === "ready" || msg.type === "slay") return autoMsg(uid, msg);
+    if (["ready", "slay", "moon", "gossip"].includes(msg.type)) return autoMsg(uid, msg);
     if (msg.type === "action") return onPlayerAction(uid, msg);
     if (msg.type === "nominate" || msg.type === "vote") return onPhoneVote(uid, msg);
     if (msg.type === "fabled") return onFabledMsg(uid, msg);
@@ -6618,7 +6621,11 @@
   //  AUTO-SPIELLEITER (Trouble Brewing): Die App leitet das Spiel selbst,
   //  der Spielleiter kann mitspielen. Das Spielleiter-Gerät zeigt dabei nichts Geheimes.
   // =====================================================================
-  const AUTO_ED = "tb";
+  // Skripte, die der Auto-Spielleiter kann
+  const AUTO_EDS = ["tb", "bmr"];
+  const autoEd = () => (game.auto && AUTO_EDS.includes(game.auto.ed) ? game.auto.ed : "tb");
+  const autoEdName = () => EDITIONS[autoEd()].name;
+  const edHas = (ed, id) => !!(ROLE_BY_ID[id] && ROLE_BY_ID[id].ed === ed);
   const AUTO_CFG = { talk: 5, noms: 5, vote: 20 };
   const autoOn = () => !!(game.auto && game.auto.on);
   // Läuft gerade ein automatisches Spiel?
@@ -6651,15 +6658,17 @@
       hum: humanSeats(),
       slay: game.seats.map((x, i) => i).filter(i => game.seats[i].slayTried),
       news: (A.news || []).slice(-12),
-      pause: !!A.paused
+      pause: !!A.paused,
+      ed: autoEd(),
+      gos: D ? D.gos || [] : []
     };
   }
 
   // ---------- Spiel starten ----------
   function autoEnable() {
     game = newGame();
-    game.auto = { on: true, bots: 0, cfg: {}, news: [] };
-    game.edition = AUTO_ED;
+    game.auto = { on: true, bots: 0, cfg: {}, news: [], ed: "tb" };
+    game.edition = autoEd();
     game.step = "setup";
     save(); renderSL();
   }
@@ -6668,7 +6677,7 @@
     const n = order.length + bots;
     if (n < 5) { toast("Für den Auto-Spielleiter braucht es mindestens 5 Spieler (zum Ausprobieren mit Bots auffüllen)."); return; }
     if (n > 15) { toast("Höchstens 15 Spieler – entferne jemanden oder nimm weniger Bots."); return; }
-    game.edition = AUTO_ED;
+    game.edition = autoEd();
     game.count = n;
     game.names = [...order.map(id => lobby[id].name), ...BOT_NAMES.slice(0, bots).map(x => "🤖 " + x)];
     game.pids = [...order, ...BOT_NAMES.slice(0, bots).map((x, k) => "bot-" + k)];
@@ -6689,7 +6698,7 @@
     game.nightActions = true; game.phoneVote = true; game.evilInfo = true; game.suggest = true;
     game.test = false;
     A.round = null; A.day = null; A.news = []; A.peek = false; A.paused = null;
-    autoNews(`🎬 Das Spiel beginnt: Trouble Brewing mit ${n} Spielern. Schaut euch eure Rolle an – gleich wird es Nacht.`);
+    autoNews(`🎬 Das Spiel beginnt: ${autoEdName()} mit ${n} Spielern. Schaut euch eure Rolle an – gleich wird es Nacht.`);
     save();
     autoNightBegin();
     renderSL();
@@ -6701,6 +6710,19 @@
     // Die Scharlachrote Frau erfährt sofort, dass sie jetzt der Dämon ist (steht auf ihrer Karte)
     game.seats.forEach(x => { if (x.swPending) { x.swPending = false; hist(`💋 ${x.name} erfährt: Du bist ${roleName(x.role)}`, "night"); } });
     game.asks = {}; game.wakes = {}; game.seq = null; game.tableNight = null;
+    const S = game.seats;
+    // Wer ist heute (am Tag) gestorben? (Pate, Zombuul)
+    A.diedToday = game.nightNo > 1 ? (A.aliveAtDay || []).filter(k => S[k] && !S[k].alive) : [];
+    A.aliveAtNight = S.map((x, k) => k).filter(k => S[k].alive);
+    // Klatschbase: War die Behauptung wahr, stirbt heute Nacht ein Spieler (sonst wählt ihn der Spielleiter – hier der Zufall)
+    const pd = (game.days || {})[game.nightNo - 1], gi = S.findIndex(y => y.role === "gossip");
+    if (pd && pd.gossipTrue && gi >= 0 && !(game.acts || []).some(a => a.night === game.nightNo && a.step === "gossip")) {
+      const k = rnd(S.map((x, j) => j).filter(j => S[j].alive));
+      if (k !== null) {
+        game.acts = [...(game.acts || []), { night: game.nightNo, i: gi, step: "gossip", picks: [k], skip: false }];
+        hist(`🗣️ Die Behauptung der Klatschbase war wahr – heute Nacht stirbt ${S[k].name}`, "night");
+      }
+    }
     A.day = null;
     autoNews(game.nightNo === 1 ? "🌙 Erste Nacht – alle Augen zu. Tippt auf euer Handy, sobald es euch etwas zeigt." : `🌙 Nacht ${game.nightNo} – alle Augen zu.`, true);
     autoRound("choose");
@@ -6714,8 +6736,13 @@
     const order = n === 1 ? NIGHT_FIRST : NIGHT_OTHER;
     const plan = {};
     if (kind === "choose") {
+      const died = A.diedToday || [];
       order.forEach(step => {
         if (ACTS_WHEN_DEAD.includes(step)) return;
+        // Pate: nur wenn heute ein Außenseiter gestorben ist (in der ersten Nacht bekommt er nur seine Info)
+        if (step === "godfather" && (n === 1 || !died.some(k => ROLE_BY_ID[S[k].role].t === "outsider"))) return;
+        // Zombuul: nur wenn heute niemand gestorben ist
+        if (step === "zombuul" && died.length) return;
         actorsFor(step).forEach(i => { if (!plan[i]) plan[i] = { ask: step }; });
       });
     } else {
@@ -6734,6 +6761,9 @@
           return;
         }
         if (!INFO_ROLES.includes(step)) return;
+        // Zimmermädchen: zählt, wer heute wegen seiner Fähigkeit wach war
+        if (step === "chambermaid") autoWoke = new Set([...(game.acts || []).filter(a => a.night === n && !a.undone).map(a => a.i),
+          ...Object.keys(plan).map(Number).filter(k => plan[k].wake)]);
         stepHolders(step).forEach(([x, i]) => {
           if (plan[i] || !x.alive || killedBefore(x, step)) return;
           const inf = autoInfo(step, i);
@@ -6741,6 +6771,20 @@
           autoStoreInfo(i, step, inf);
           plan[i] = { wake: { step, r: inf.r, t: inf.t } };
         });
+      });
+      // Der Dämon erfährt, wen der Wahnsinnige gewählt hat und ob der Exorzist ihn gefunden hat
+      S.forEach((x, d) => {
+        if (!x.pid || ROLE_BY_ID[x.role].t !== "demon" || !(x.alive || x.zfake)) return;
+        const lines = [];
+        (game.acts || []).filter(a => a.night === n && !a.skip && !a.undone && S[a.i] && S[a.i].role === "lunatic" && (a.picks || []).length)
+          .forEach(a => lines.push(`🤪 Der Wahnsinnige ${S[a.i].name} glaubt, er sei der Dämon, und hat ${a.picks.map(k => S[k].name).join(", ")} gewählt.`));
+        (game.acts || []).filter(a => a.night === n && a.step === "exorcist" && !a.skip && !a.undone && S[a.i] && S[a.i].role === "exorcist" && !impaired(S[a.i]) && (a.picks || [])[0] === d)
+          .forEach(a => lines.push(`✝️ Der Exorzist ${S[a.i].name} hat dich gewählt – du tötest heute Nacht niemanden.`));
+        if (!lines.length) return;
+        const inf = { r: [], t: lines.join(" ") };
+        autoStoreInfo(d, x.role, inf);
+        if (plan[d] && plan[d].wake) plan[d].wake.t += " · " + inf.t;
+        else if (!plan[d]) plan[d] = { wake: { step: x.role, r: [], t: inf.t } };
       });
     }
     A.rid = (A.rid || 0) + 1;
@@ -6756,6 +6800,7 @@
     save();
   }
 
+  let autoWoke = new Set();
   // Info speichern: steht danach auch auf der Rollenkarte
   function autoStoreInfo(i, step, inf) {
     const s = game.seats[i];
@@ -6771,7 +6816,7 @@
   // Säufer und vergiftete Spieler bekommen meistens eine falsche Info
   const LIE = 0.75;
   function fakeRole(t, not) {
-    const pool = ROLES.filter(r => inEd(r, AUTO_ED) && r.t === t && !(not || []).includes(r.id));
+    const pool = ROLES.filter(r => inEd(r, autoEd()) && r.t === t && !(not || []).includes(r.id));
     const free = pool.filter(r => !game.seats.some(y => y.role === r.id));
     const r = rnd(free.length ? free : pool);
     return r ? r.id : null;
@@ -6840,6 +6885,28 @@
         const role = lie ? fakeRole(anyType(), [S[k].role]) : regOf(k, cache).role;
         return { r: [role], t: `${nm(k)} ist:`, lie };
       }
+      case "grandmother": {
+        if (game.nightNo > 1) return null;
+        const good = others.filter(k => seatGood(S[k]));
+        const k = lie ? rnd(others) : rnd(good);
+        if (k === null) return null;
+        if (!lie && !impaired(me)) S[k].marks = [...new Set([...(S[k].marks || []), "grandchild"])];
+        const role = lie ? fakeRole(Math.random() < 0.75 ? "townsfolk" : "outsider", [S[k].role]) : S[k].role;
+        return { r: [role], t: `Dein Enkelkind ist ${nm(k)}.`, lie };
+      }
+      case "godfather": {
+        if (game.nightNo > 1) return null;
+        let outs = [...new Set(S.filter(x => ROLE_BY_ID[x.role].t === "outsider").map(x => x.role))];
+        if (lie) outs = [...new Set([fakeRole("outsider", outs), Math.random() < 0.5 ? fakeRole("outsider", outs) : null].filter(Boolean))];
+        return outs.length ? { r: outs, t: "Diese Außenseiter sind im Spiel:", lie } : { r: [], t: "Es sind keine Außenseiter im Spiel.", lie };
+      }
+      case "chambermaid": {
+        const a = lastAct(i, "chambermaid");
+        if (!a || a.skip || (a.picks || []).length < 2) return null;
+        const c = a.picks.filter(k => autoWoke.has(k)).length;
+        const v = lie ? otherNum(c, 2) : c;
+        return { r: [], t: `${a.picks.map(nm).join(" & ")}: ${v} davon ${v === 1 ? "ist" : "sind"} heute Nacht wegen ${v === 1 ? "seiner" : "ihrer"} Fähigkeit aufgewacht.`, lie };
+      }
       default: {
         // Andere Info-Rollen (falls doch im Spiel): der Vorschlag der App
         const sg = suggestInfo(step, i, null);
@@ -6884,6 +6951,8 @@
       game.wakes[i] = { id: `w${game.nightNo}-${i}-${randInt(1e6)}`, night: game.nightNo, step: "ravenkeeper", r: inf.r, t: inf.t, at: now };
       save();
     });
+    const dp = game.drunkPick;
+    if (dp && dp.night === game.nightNo && !dp.rnd) { dp.rnd = 1; if (Math.random() < 0.5) swapDrunk(); else save(); }
     const o = autoRoundOpen();
     if (o.realOpen && !A.skipWait) { R.realDone = null; return; }
     if (!R.realDone) { R.realDone = now; save(); }
@@ -6914,7 +6983,24 @@
       kills.push({ k, dies: true, why: "Bürgermeister lenkt den Tod um", step: e.step });
       hist(`🏛️ Der Bürgermeister ${x.name} überlebt – stattdessen stirbt ${S[k].name}`, "night");
     });
+    // Tüftler: kann jederzeit sterben – hier mit kleiner Wahrscheinlichkeit pro Nacht
+    S.forEach((x, k) => {
+      if (x.role !== "tinker" || !x.alive || impaired(x) || die.has(k) || Math.random() >= 0.1) return;
+      die.add(k); kills.push({ k, dies: true, why: "🔧 Tüftler – stirbt einfach so", step: "tinker" });
+      hist(`🔧 ${x.name} (Tüftler) stirbt heute Nacht`, "night");
+    });
+    // Großmutter: Tötet der Dämon ihr Enkelkind, stirbt sie mit
+    kills.slice().forEach(e => {
+      if (!die.has(e.k) || !(S[e.k].marks || []).includes("grandchild") || !e.step || !ROLE_BY_ID[e.step] || ROLE_BY_ID[e.step].t !== "demon") return;
+      S.forEach((g, k) => {
+        if (g.role !== "grandmother" || !g.alive || impaired(g) || die.has(k)) return;
+        die.add(k); kills.push({ k, dies: true, why: "👵 Großmutter – stirbt mit ihrem Enkelkind", step: "grandmother" });
+        hist(`👵 ${g.name} (Großmutter) stirbt mit ihrem Enkelkind ${S[e.k].name}`, "night");
+      });
+    });
     applyDawn(kills, die, true);
+    // Professor: Wiederbelebte verkünden
+    S.forEach((x, k) => { if (x.alive && !(A.aliveAtNight || []).includes(k) && !x.zfake) autoNews(`✨ ${x.name} lebt wieder!`); });
     if (autoCheckEnd()) return;
     autoDayBegin();
   }
@@ -6935,13 +7021,27 @@
   // ---------- Tag ----------
   function autoDayBegin() {
     const A = game.auto, c = autoCfg();
-    A.day = { phase: "talk", until: Date.now() + c.talk * 60000, ready: [], botNoms: 0 };
+    A.day = { phase: "talk", until: Date.now() + c.talk * 60000, ready: [], botNoms: 0, gos: [] };
+    A.aliveAtDay = game.seats.map((x, k) => k).filter(k => game.seats[k].alive);
     autoNews(`💬 Tag ${game.nightNo}: Redet miteinander – ${c.talk} Minuten. Mit „Weiter“ geht es früher zu den Nominierungen.`, true);
     save();
   }
   function autoDayTick() {
     const A = game.auto, D = A.day, now = Date.now(), c = autoCfg();
     if (!D) { autoDayBegin(); return; }
+    // Bots, die als Mondkind gestorben sind, wählen
+    game.seats.forEach((x, k) => {
+      if (!isBot(x) || !x.mcPending || Math.random() > 0.3) return;
+      const on = rnd(game.seats.map((y, j) => j).filter(j => j !== k && game.seats[j].alive));
+      if (on !== null) autoMoon(k, on);
+    });
+    if (D.phase === "moon") {
+      if (game.seats.some(x => x.mcPending) && now < D.until) return;
+      game.seats.forEach(x => { if (x.mcPending) { x.mcPending = false; hist(`🌙 ${x.name} (Mondkind) hat niemanden gewählt`); } });
+      save();
+      if (!autoCheckEnd()) autoNightAfterDay();
+      return;
+    }
     const ready = (D.ready || []).filter(i => humanSeats().includes(i)).length;
     if (D.phase === "talk") {
       if (now >= D.until || ready >= readyNeed()) {
@@ -7015,18 +7115,34 @@
   function autoEndDay() {
     if (game.vote) autoCloseVote();
     const day = today(), b = block(day);
+    const S = game.seats;
     if (b && !b.tie && !day.exec) {
-      const s = game.seats[b.on];
-      const rule = s.alive ? execRule(s) : null;
+      const s = S[b.on];
+      const da = S.find(y => y.role === "devilsadvocate" && y.alive);
+      let rule = !s.alive ? null : (s.marks || []).includes("survives") && da && !impaired(da)
+        ? { dies: false, why: "⚖️ Advokat des Teufels – überlebt diese Hinrichtung" } : execRule(s);
+      // Pazifist: Gute können eine Hinrichtung überleben – hier entscheidet der Zufall
+      const pa = S.find(y => y.role === "pacifist" && y.alive && !impaired(y));
+      if (s.alive && pa && seatGood(s) && !(rule && !rule.dies) && Math.random() < 0.5) rule = { dies: false, why: "🕊️ Pazifist – der gute Spieler überlebt die Hinrichtung" };
       doExecute(b, s, ROLE_BY_ID[s.role], rule);
       autoNews(`⚔️ ${s.name} wird hingerichtet${s.alive ? " – überlebt aber!" : "."}`);
+      if (s.role === "moonchild" && !s.alive && !s.mcUsed && !impaired(s)) { s.mcUsed = true; s.mcPending = true; }
     } else if (!day.exec) {
       day.exec = "none";
       hist("🕊️ Heute wurde niemand hingerichtet", "day");
+      if (game.mastermind && !game.mmResult && game.mastermind.day < game.nightNo) { game.mmResult = "good"; hist("🎭 Drahtzieher-Tag ohne Hinrichtung – Gut gewinnt", "day"); }
       autoNews("🕊️ Heute wird niemand hingerichtet.");
     }
     save();
     if (autoCheckEnd()) return;
+    // Mondkind: darf vor der Nacht noch öffentlich jemanden wählen
+    if (S.some(x => x.mcPending)) {
+      const D = game.auto.day;
+      D.phase = "moon"; D.until = Date.now() + 45000; D.ready = [];
+      autoNews("🌙 Das Mondkind darf jetzt öffentlich einen lebenden Spieler wählen (45 Sekunden).");
+      save();
+      return;
+    }
     autoNightAfterDay();
   }
   function autoNightAfterDay() {
@@ -7072,6 +7188,36 @@
     autoCheckEnd();
   }
 
+  // Mondkind: wählt nach seinem Tod öffentlich einen Spieler – ist der gut, stirbt er in der Nacht
+  function autoMoon(by, on) {
+    const S = game.seats, x = S[by], t = S[on];
+    if (!x || !x.mcPending || !t || !t.alive || by === on) return;
+    x.mcPending = false;
+    t.marks = [...new Set([...(t.marks || []), "mc_chosen"])];
+    if (seatGood(t)) game.moonKill = { night: game.phase === "day" ? game.nightNo + 1 : game.nightNo, k: on };
+    hist(`🌙 ${x.name} (Mondkind) wählt ${t.name} – ${seatGood(t) ? "gut, stirbt heute Nacht" : "böse, nichts passiert"}`);
+    autoNews(`🌙 ${x.name} war das Mondkind und wählt ${t.name}.`);
+    save();
+  }
+  // Klatschbase: Jeder darf einmal am Tag etwas „als Klatschbase“ behaupten – nur die echte zählt.
+  const GOSSIP = { demon: "ist der Dämon", minion: "ist ein Scherge", outsider: "ist ein Außenseiter", townsfolk: "ist ein Dorfbewohner", evil: "ist böse", good: "ist gut", role: "ist …" };
+  function autoGossip(by, msg) {
+    const S = game.seats, D = game.auto.day, x = S[by], k = +msg.on, t = S[k];
+    if (!D || !["talk", "noms"].includes(D.phase) || !x || !x.alive || !t || !GOSSIP[msg.c] || (D.gos || []).includes(by)) return;
+    const role = msg.c === "role" && ROLE_BY_ID[msg.role] ? msg.role : null;
+    if (msg.c === "role" && !role) return;
+    D.gos = [...(D.gos || []), by];
+    const reg = regOf(k, {});
+    const truth = { demon: reg.type === "demon", minion: reg.type === "minion", outsider: reg.type === "outsider", townsfolk: reg.type === "townsfolk",
+      evil: !reg.good, good: reg.good, role: reg.role === role }[msg.c];
+    const text = `${t.name} ${role ? "ist " + roleName(role) : GOSSIP[msg.c]}`;
+    autoNews(`🗣️ ${x.name} behauptet: „${text}.“`);
+    const real = x.role === "gossip" && !impaired(x);
+    if (real && truth) { today().gossipTrue = true; hist(`🗣️ ${x.name} (Klatschbase): „${text}“ – wahr! Heute Nacht stirbt jemand`, "day"); }
+    else hist(`🗣️ ${x.name}${x.role === "gossip" ? " (Klatschbase)" : ""}: „${text}“ – ${real ? "falsch" : "keine Wirkung"}`, "day");
+    save();
+  }
+
   // Nachrichten der Handys an den Auto-Spielleiter
   function autoMsg(uid, msg) {
     const i = game.seats.findIndex(s => s.pid === uid);
@@ -7083,6 +7229,8 @@
       save();
     }
     if (msg.type === "slay") autoSlay(i, +msg.on);
+    if (msg.type === "moon") autoMoon(i, +msg.on);
+    if (msg.type === "gossip") autoGossip(i, msg);
   }
 
   // ---------- Spielende ----------
@@ -7143,6 +7291,7 @@
     }
     const D = game.auto.day;
     if (!D) return `☀️ Tag ${game.nightNo}`;
+    if (D.phase === "moon") return `🌙 Das Mondkind wählt … · noch <b class="autotime" data-until="${D.until}">${autoTimeLeft(D.until)}</b>`;
     if (D.phase === "talk") return `💬 Tag ${game.nightNo} · Diskussion · noch <b class="autotime" data-until="${D.until}">${autoTimeLeft(D.until)}</b>`;
     if (D.phase === "vote" && game.vote) return `🗳️ ${esc(game.seats[game.vote.by].name)} nominiert ${esc(game.seats[game.vote.on].name)} · noch <b class="autotime" data-until="${D.voteUntil}">${autoTimeLeft(D.voteUntil)}</b> · ✋ ${game.vote.hands.length}`;
     return `⚖️ Tag ${game.nightNo} · Nominierungen · noch <b class="autotime" data-until="${D.until}">${autoTimeLeft(D.until)}</b>`;
@@ -7151,7 +7300,7 @@
     const A = game.auto, c = autoCfg();
     const myUid = Net.uidNow ? Net.uidNow() : null;
     const iPlay = !!(store.get("botc.online", null) && game.online && store.get("botc.online", null).code === game.online.code);
-    const head = `<section class="panel autohead"><h2>🤖 Auto-Spielleiter <span class="small">· Trouble Brewing</span></h2>
+    const head = `<section class="panel autohead"><h2>🤖 Auto-Spielleiter <span class="small">· ${esc(autoEdName())}</span></h2>
       <p class="small">Die App verteilt die Rollen, weckt nachts die Handys, gibt die Infos, führt durch den Tag und zählt die Stimmen. Dieses Gerät zeigt dabei <b>nichts Geheimes</b> – du kannst mitspielen.</p></section>`;
     if (game.winner) {
       return head + `<section class="panel endbanner ${game.winner.team}">
@@ -7182,7 +7331,9 @@
           <div class="counter"><button class="btn round" id="autobotm">−</button><span class="count">${bots}</span><button class="btn round" id="autobotp">+</button></div>
           <p class="small">Bots sitzen nach den echten Spielern, wählen nachts selbst, nominieren und stimmen ab.</p></div>
       </section>
-      <section class="panel"><h3>3 · Zeiten</h3>
+      <section class="panel"><h3>3 · Skript und Zeiten</h3>
+        <div class="field"><span>📜 Skript:</span><div class="chips">${AUTO_EDS.map(e => `<button class="chip ${autoEd() === e ? "on" : ""}" data-aed="${e}">${esc(EDITIONS[e].name)}</button>`).join("")}</div></div>
+        <p class="small">${esc(EDITIONS[autoEd()].desc)}</p>
         <div class="field"><span>💬 Diskussion am Tag:</span><div class="chips">${[2, 3, 5, 8, 10].map(m => `<button class="chip ${c.talk === m ? "on" : ""}" data-acfg="talk" data-v="${m}">${m} min</button>`).join("")}</div></div>
         <div class="field"><span>⚖️ Zeit für Nominierungen:</span><div class="chips">${[3, 5, 8].map(m => `<button class="chip ${c.noms === m ? "on" : ""}" data-acfg="noms" data-v="${m}">${m} min</button>`).join("")}</div></div>
         <div class="field"><span>🗳️ Abstimmung:</span><div class="chips">${[15, 20, 30].map(m => `<button class="chip ${c.vote === m ? "on" : ""}" data-acfg="vote" data-v="${m}">${m} s</button>`).join("")}</div></div>
@@ -7215,7 +7366,7 @@
   }
   function bindAutoSL() {
     bindOnlineHost();
-    $("#autoroom") && $("#autoroom").addEventListener("click", async () => { game.edition = AUTO_ED; save(); await startOnline(); });
+    $("#autoroom") && $("#autoroom").addEventListener("click", async () => { game.edition = autoEd(); save(); await startOnline(); });
     $("#autooff") && $("#autooff").addEventListener("click", () => { game.auto = null; game.step = "setup"; save(); renderSL(); });
     $("#autojoin") && $("#autojoin").addEventListener("submit", async e => {
       e.preventDefault();
@@ -7226,6 +7377,7 @@
     });
     $("#autobotm") && $("#autobotm").addEventListener("click", () => { game.auto.bots = Math.max(0, (game.auto.bots || 0) - 1); save(); renderSL(); });
     $("#autobotp") && $("#autobotp").addEventListener("click", () => { game.auto.bots = Math.min(BOT_NAMES.length, 15 - lobbyOrder().length, (game.auto.bots || 0) + 1); save(); renderSL(); });
+    $$("[data-aed]").forEach(b => b.addEventListener("click", () => { game.auto.ed = b.dataset.aed; game.edition = autoEd(); save(); renderSL(); }));
     $$("[data-acfg]").forEach(b => b.addEventListener("click", () => { game.auto.cfg = { ...(game.auto.cfg || {}), [b.dataset.acfg]: +b.dataset.v }; save(); renderSL(); }));
     $("#autostart") && $("#autostart").addEventListener("click", hush(autoStartGame));
     $("#autopause") && $("#autopause").addEventListener("click", () => autoPause(!game.auto.paused));
@@ -7249,8 +7401,8 @@
     });
     $("#autoend") && $("#autoend").addEventListener("click", () => { game.auto.peek = false; showEnd(); });
     $("#autoagain") && $("#autoagain").addEventListener("click", () => {
-      const keep = { online: game.online, lobbyOrder: game.lobbyOrder, auto: { on: true, bots: game.auto.bots || 0, cfg: game.auto.cfg || {}, news: [] } };
-      game = Object.assign(newGame(), keep, { edition: AUTO_ED });
+      const keep = { online: game.online, lobbyOrder: game.lobbyOrder, auto: { on: true, bots: game.auto.bots || 0, cfg: game.auto.cfg || {}, news: [], ed: autoEd() } };
+      game = Object.assign(newGame(), keep, { edition: autoEd() });
       save(); renderSL();
     });
     // Countdown weiterzählen
@@ -7269,7 +7421,7 @@
   function autoEntryPanel() {
     if (!Net.configured() || game.online || game.test) return "";
     return `<section class="panel autoentry"><h2>🤖 Auto-Spielleiter <span class="badge">neu</span></h2>
-      <p class="small">Die App leitet das Spiel selbst – so kannst du mitspielen. Alle brauchen ein Handy und Internet. Erst einmal nur mit <b>Trouble Brewing</b>.</p>
+      <p class="small">Die App leitet das Spiel selbst – so kannst du mitspielen. Alle brauchen ein Handy und Internet. Mit <b>Trouble Brewing</b> oder <b>Bad Moon Rising</b>.</p>
       <button class="btn primary" id="autoenable">🤖 Auto-Spiel einrichten</button></section>`;
   }
 
@@ -7281,20 +7433,49 @@
     const news = (a.news || []).slice(-4).reverse();
     const newsHtml = news.length ? `<ul class="autonews small">${news.map(nw => `<li>${esc(nw.t)}</li>`).join("")}</ul>` : "";
     if (a.ph === "night") return `<section class="panel autophone"><h3>🌙 Nacht</h3><p class="small">Das Handy zeigt dir gleich etwas – dann antippen.</p>${newsHtml}</section>`;
+    const alive = S.map((x, k) => k).filter(k => S[k].a && k !== mine.s);
+    const moonBox = mine.mc && ["talk", "noms", "moon"].includes(a.ph) ? `<div class="box warnbox"><h4>🌙 Du warst das Mondkind</h4>
+      <p class="small">Wähle jetzt öffentlich einen lebenden Spieler. Ist er gut, stirbt er in der Nacht.</p>
+      <div class="row wrap"><select id="automoonon">${alive.map(k => `<option value="${k}">${esc(S[k].n)}</option>`).join("")}</select><button class="btn primary" id="automoongo">🌙 Wählen</button></div></div>` : "";
+    if (a.ph === "moon") return `<section class="panel autophone"><h3>🌙 Das Mondkind wählt …${t0(a.until)}</h3>${moonBox}${newsHtml}</section>`;
     if (!["talk", "noms", "vote"].includes(a.ph)) return newsHtml ? `<section class="panel autophone">${newsHtml}</section>` : "";
     const ready = (a.rdy || []).includes(mine.s), human = (a.hum || []).includes(mine.s);
     const t = a.ph === "vote" ? a.vu : a.until;
-    const canSlay = me.a && !(a.slay || []).includes(mine.s) && a.ph !== "vote";
+    const canSlay = edHas(a.ed, "slayer") && me.a && !(a.slay || []).includes(mine.s) && a.ph !== "vote";
+    const canGos = edHas(a.ed, "gossip") && me.a && !(a.gos || []).includes(mine.s) && a.ph !== "vote";
+    const edRoles = ROLES.filter(r => r.ed === a.ed && r.t !== "traveller");
     return `<section class="panel autophone">
       <h3>${a.ph === "talk" ? "💬 Diskussion" : a.ph === "vote" ? "🗳️ Abstimmung" : "⚖️ Nominierungen"}${a.pause ? " · ⏸️ Pause" : t ? ` · <b class="autotime" data-until="${t}">${autoTimeLeft(t)}</b>` : ""}</h3>
       ${a.ph !== "vote" && human ? `<div class="row wrap"><button class="btn ${ready ? "used" : "primary"}" id="autoready">${ready ? "✔ " : ""}${a.ph === "talk" ? "⏩ Weiter zu den Nominierungen" : "🌙 Tag beenden"}</button><span class="small">${(a.rdy || []).length} von ${a.need}</span></div>` : ""}
       ${canSlay ? `<details class="autoslay"><summary>🏹 Als Dämonenjäger schießen …</summary>
         <p class="small">Einmal im Spiel darfst du öffentlich auf jemanden schießen. Nur der echte Dämonenjäger trifft – alle sehen, was passiert.</p>
         <div class="row wrap"><select id="autoslayon">${S.map((x, k) => k !== mine.s && x.a ? `<option value="${k}">${esc(x.n)}</option>` : "").join("")}</select><button class="btn danger" id="autoslaygo">🏹 Schießen</button></div></details>` : ""}
+      ${canGos ? `<details class="autogos"><summary>🗣️ Als Klatschbase etwas behaupten …</summary>
+        <p class="small">Einmal am Tag darf jeder öffentlich etwas behaupten. Ist es die echte Klatschbase und stimmt die Behauptung, stirbt heute Nacht ein Spieler.</p>
+        <div class="row wrap"><select id="autogosp">${S.map((x, k) => `<option value="${k}">${esc(x.n)}</option>`).join("")}</select>
+          <select id="autogosc">${Object.entries(GOSSIP).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+          <select id="autogosr" class="hidden">${edRoles.map(r => `<option value="${r.id}">${esc(r.de)}</option>`).join("")}</select>
+          <button class="btn" id="autogosgo">🗣️ Behaupten</button></div></details>` : ""}
+      ${moonBox}
       ${newsHtml}
     </section>`;
   }
+  const t0 = until => until ? ` · <b class="autotime" data-until="${until}">${autoTimeLeft(until)}</b>` : "";
   function bindAutoPhone() {
+    $("#autogosc") && $("#autogosc").addEventListener("change", () => $("#autogosr").classList.toggle("hidden", $("#autogosc").value !== "role"));
+    $("#autogosgo") && $("#autogosgo").addEventListener("click", async () => {
+      const on = +$("#autogosp").value, c = $("#autogosc").value, role = c === "role" ? $("#autogosr").value : null;
+      const txt = `${((pubState.seats || [])[on] || {}).n} ${role ? "ist " + roleName(role) : GOSSIP[c]}`;
+      if (!confirm(`Öffentlich behaupten: „${txt}“? Das geht nur einmal am Tag.`)) return;
+      const ok = await sendToHost({ type: "gossip", on, c, role });
+      toast(ok ? "🗣️ Behauptung gesendet" : "Keine Verbindung");
+    });
+    $("#automoongo") && $("#automoongo").addEventListener("click", async () => {
+      const on = +$("#automoonon").value;
+      if (!confirm(`Als Mondkind öffentlich ${((pubState.seats || [])[on] || {}).n} wählen?`)) return;
+      const ok = await sendToHost({ type: "moon", on });
+      toast(ok ? "🌙 Gewählt" : "Keine Verbindung");
+    });
     $("#autoready") && $("#autoready").addEventListener("click", async () => {
       const a = pubState && pubState.auto, mine = store.get("botc.myrole", null);
       const on = !(a && mine && (a.rdy || []).includes(mine.s));

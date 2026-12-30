@@ -161,6 +161,8 @@
   function deathTriggers(x) {
     const i = game.seats.indexOf(x);
     if (i < 0 || x.alive) return;
+    // Auto-Spielleiter: Das Mondkind wählt selbst auf dem Handy
+    if (autoOn()) { if (x.role === "moonchild" && !x.mcUsed && !impaired(x)) { x.mcUsed = true; x.mcPending = true; save(); } return; }
     if (x.role === "moonchild" && !x.mcUsed && !impaired(x)) { x.mcUsed = true; whenFree(() => moonchildModal(i)); }
     if (x.role === "sweetheart" && !x.shUsed && !impaired(x)) { x.shUsed = true; whenFree(() => sweetheartModal(i)); }
   }
