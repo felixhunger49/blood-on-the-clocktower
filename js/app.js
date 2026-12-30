@@ -6809,12 +6809,17 @@
       });
     }
     A.rid = (A.rid || 0) + 1;
-    A.round = { kind, n, id: A.rid, at: Date.now(), seats: [] };
-    game.asks = {}; game.wakes = {};
+    // Eine einzige Weck-Runde pro Nacht: Schein-Auswahlen, die noch offen sind, laufen weiter;
+    // wer eine Info bekommt, sieht sie direkt nach seiner Wahl. Niemand wird ein zweites Mal geweckt.
+    const keep = {};
+    if (kind === "result") Object.entries(game.asks || {}).forEach(([k, a]) => { if (a && a.sleep && !a.done && a.night === n) keep[k] = a; });
+    A.round = { kind, n, id: A.rid, at: Date.now(), seats: Object.keys(keep).map(Number) };
+    game.asks = keep; game.wakes = {};
     S.forEach((x, i) => {
       if (!x.pid || !(x.alive || plan[i])) return;
-      A.round.seats.push(i);
       const p = plan[i];
+      if (kind === "result" && !p) return;
+      if (!A.round.seats.includes(i)) A.round.seats.push(i);
       if (p && p.wake) game.wakes[i] = { id: `w${n}-${i}-${randInt(1e6)}`, night: n, step: p.wake.step, r: p.wake.r || [], t: p.wake.t || "", at: Date.now() };
       else askSeat(i, !(p && p.ask), p && p.ask, A.rid);
     });
@@ -6980,14 +6985,15 @@
     const dp = game.drunkPick;
     if (dp && dp.night === game.nightNo && !dp.rnd) { dp.rnd = 1; if (Math.random() < 0.5) swapDrunk(); else save(); }
     const o = autoRoundOpen();
+    // Alle echten Wahlen da -> sofort Infos ausrechnen (die Schein-Auswahlen laufen weiter)
+    if (R.kind === "choose") { if (!o.realOpen || A.skipWait) autoRound("result"); return; }
     if (o.realOpen && !A.skipWait) { R.realDone = null; return; }
     if (!R.realDone) { R.realDone = now; save(); }
     // Schein-Auswahlen: kurz warten, damit niemand am Tempo erkennt, wer wirklich wach war
     if (o.fakeOpen && now - R.realDone < 40000 && !A.skipWait) return;
     if (now - R.at < 3500) return;
     A.skipWait = false;
-    if (R.kind === "choose") autoRound("result");
-    else autoDawn();
+    autoDawn();
   }
 
   // ---------- Morgen ----------
