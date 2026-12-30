@@ -11,6 +11,8 @@
       save(); renderSL();
     };
     $("#appqr2") && $("#appqr2").addEventListener("click", showAppQR);
+    $("#autoenable") && $("#autoenable").addEventListener("click", autoEnable);
+    $("#autounpeek") && $("#autounpeek").addEventListener("click", () => { game.auto.peek = false; save(); renderSL(); });
     $("#minus") && $("#minus").addEventListener("click", () => setCount(game.count - 1));
     $("#plus") && $("#plus").addEventListener("click", () => setCount(game.count + 1));
     bindOnlineHost();
@@ -151,31 +153,7 @@
       const end = !game.winner && detectEnd();
       if (end && game.ignoreEnd !== aliveKey() && !confirm(`Das Spiel ist eigentlich vorbei: ${end.winner === "good" ? "Gut" : "Böse"} gewinnt.\n${end.reason}\n\nTrotzdem weiterspielen?`)) return;
       if (end) game.ignoreEnd = aliveKey();
-      game.vote = null;
-      game.exile = null;
-      game.asks = {};
-      game.seq = null;
-      game.tableNight = null;
-      game.wakes = {};
-      // Schutz-/Ziel-Marker gelten nur eine Nacht; Gift & Betrunken bis zur nächsten Nacht (außer 📌)
-      const healed = [];
-      game.seats.forEach(x => {
-        if (x.drunkUntil && game.nightNo + 1 >= x.drunkUntil) { x.keep = (x.keep || []).filter(m => m !== "drunk"); delete x.drunkUntil; }
-        const keep = x.keep || [];
-        const before = x.marks || [];
-        x.marks = before.filter(m => { const d = markerByKey(m) || {}; return !d.n && !(d.t && !keep.includes(m)); });
-        if (before.some(m => ["poison", "drunk"].includes(m) && !x.marks.includes(m))) healed.push(x.name);
-        x.keep = keep.filter(m => x.marks.includes(m));
-      });
-      game.nightNo++;
-      game.phase = "night";
-      hist(`🌙 Nacht ${game.nightNo} beginnt`, "night");
-      nightStartEffects();
-      if (healed.length) hist(`💧 Gift/Trunkenheit vorbei: ${healed.join(", ")}`, "night");
-      game.done[game.nightNo] = [];
-      save(); renderSL();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      toast(`Nacht ${game.nightNo} beginnt`);
+      beginNextNight();
     });
     $("#prevnight") && $("#prevnight").addEventListener("click", () => { game.nightNo--; save(); renderSL(); window.scrollTo({ top: 0, behavior: "smooth" }); });
     bindDay();
@@ -202,3 +180,31 @@
     $("#undoend") && $("#undoend").addEventListener("click", () => { game.winner = null; game.ignoreEnd = aliveKey(); unrecordStats(); hist("↩︎ Spiel wird fortgesetzt"); save(); renderSL(); });
   }
 
+  // Tag vorbei: Marker aufräumen, nächste Nacht beginnen
+  function beginNextNight() {
+    game.vote = null;
+    game.exile = null;
+    game.asks = {};
+    game.seq = null;
+    game.tableNight = null;
+    game.wakes = {};
+    // Schutz-/Ziel-Marker gelten nur eine Nacht; Gift & Betrunken bis zur nächsten Nacht (außer 📌)
+    const healed = [];
+    game.seats.forEach(x => {
+      if (x.drunkUntil && game.nightNo + 1 >= x.drunkUntil) { x.keep = (x.keep || []).filter(m => m !== "drunk"); delete x.drunkUntil; }
+      const keep = x.keep || [];
+      const before = x.marks || [];
+      x.marks = before.filter(m => { const d = markerByKey(m) || {}; return !d.n && !(d.t && !keep.includes(m)); });
+      if (before.some(m => ["poison", "drunk"].includes(m) && !x.marks.includes(m))) healed.push(x.name);
+      x.keep = keep.filter(m => x.marks.includes(m));
+    });
+    game.nightNo++;
+    game.phase = "night";
+    hist(`🌙 Nacht ${game.nightNo} beginnt`, "night");
+    nightStartEffects();
+    if (healed.length) hist(`💧 Gift/Trunkenheit vorbei: ${healed.join(", ")}`, "night");
+    game.done[game.nightNo] = [];
+    save(); renderSL();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    toast(`Nacht ${game.nightNo} beginnt`);
+  }

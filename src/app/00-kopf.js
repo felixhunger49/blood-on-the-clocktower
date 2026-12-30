@@ -219,7 +219,11 @@
   $(".modal-close").addEventListener("click", closeModal);
   modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
 
+  // hushed > 0: Spielleiter-Meldungen unterdrücken (Auto-Spielleiter – das Handy gehört einem Mitspieler)
+  let hushed = 0;
+  const hush = f => function () { hushed++; try { return f.apply(this, arguments); } finally { hushed--; } };
   function toast(msg) {
+    if (hushed) return;
     const t = document.createElement("div");
     t.className = "toast";
     t.textContent = msg;

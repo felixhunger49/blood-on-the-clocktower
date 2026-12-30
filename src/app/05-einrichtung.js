@@ -1,4 +1,6 @@
   function renderSL() {
+    if (((location.hash.match(/^#\/(\w+)/) || [])[1]) !== "sl") return;
+    if (autoLocked()) { renderAutoSL(); return; }
     const stepper = `<div class="stepper">${STEPS.map(([k, l]) =>
       `<button class="step ${game.step === k ? "active" : ""}" data-step="${k}">${l}</button>`).join("")}</div>`;
     let body = "";
@@ -69,6 +71,7 @@
         </div>
         <div class="row end"><button class="btn primary" id="next1">Weiter: Rollen wählen →</button></div>
       </section>
+      ${autoEntryPanel()}
       ${game.test ? "" : onlineHostPanel()}
       ${testPanel()}
       ${statsHtml()}

@@ -92,7 +92,7 @@
     v.used = true;
     if (impaired(v)) { hist(`👰 ${v.name} (Jungfrau) wurde nominiert – sie ist vergiftet/betrunken, nichts passiert`, "day"); if (ROLE_BY_ID[n.role].t === "townsfolk") abn(v, "Jungfrau vergiftet – Nominierung durch Dorfbewohner ohne Folgen"); return { msg: "👰 Jungfrau vergiftet/betrunken – nichts passiert (Fähigkeit trotzdem verbraucht)" }; }
     let towns = ROLE_BY_ID[n.role].t === "townsfolk";
-    if (n.role === "spy" && !impaired(n)) towns = confirm(`${n.name} ist der Spion und darf als Dorfbewohner gelten.\n\nSoll die Jungfrau auslösen (Spion wird hingerichtet)?`);
+    if (n.role === "spy" && !impaired(n)) towns = autoOn() ? Math.random() < 0.25 : confirm(`${n.name} ist der Spion und darf als Dorfbewohner gelten.\n\nSoll die Jungfrau auslösen (Spion wird hingerichtet)?`);
     if (!towns) { hist(`👰 ${v.name} (Jungfrau) wurde zum ersten Mal nominiert – von keinem Dorfbewohner, nichts passiert`, "day"); return { msg: `👰 ${n.name} ist kein Dorfbewohner – nichts passiert (Jungfrau verbraucht)` }; }
     const day = today();
     game.vote = null;

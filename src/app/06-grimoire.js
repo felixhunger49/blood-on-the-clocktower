@@ -186,7 +186,7 @@
           <button class="btn winevil" data-win="evil">😈 Böse hat gewonnen</button>
         </div></details>
       </section>`;
-    return banner + head + (isDay
+    return autoPeekBanner() + banner + head + (isDay
       ? `<section class="panel">${timerBox()}</section>${dayPanel()}${grimSec}${nightSec}`
       : `${nightSec}${grimSec}`) + travLatePanel() + endSec;
   }

@@ -370,6 +370,7 @@
   }
   // Hat der Dämon gerade einen Rabenhüter (oder Weisen) getötet? Dann sofort dessen Handy fragen.
   function wakeDeathTriggered() {
+    if (autoOn()) return;
     if (!nightOn() || (game.seq && game.seq.night === game.nightNo && !game.seq.done)) return;
     ["ravenkeeper", "sage"].forEach(id => {
       stepHolders(id).forEach(([x, i]) => {
@@ -459,43 +460,50 @@
       <div class="row end"><button class="btn" id="dawnback">Zurück</button><button class="btn primary" id="dawnok">☀️ Morgen verkünden</button></div>`);
     $("#dawnback").addEventListener("click", closeModal);
     $("#dawnok").addEventListener("click", () => {
-      $$("[data-kill]").forEach(c => {
-        const x = game.seats[+c.dataset.kill], rule = deathRule(x);
-        if (rule && rule.fool) { if (!c.checked) applyDeath(x, rule); else { x.alive = false; histDeath(x); swCheck(x); } return; }
-        if (c.checked && x.alive) {
-          applyDeath(x, rule && rule.zombuul ? rule : null);
-          const kk = kills.find(e => e.k === +c.dataset.kill);
-          if (!x.alive && x.role === "banshee" && !impaired(x) && kk && kk.step && ROLE_BY_ID[kk.step] && ROLE_BY_ID[kk.step].t === "demon") {
-            x.banshee = true;
-            hist(`😱 ${x.name} war die Banshee und wurde vom Dämon getötet – verkünde es allen! Sie darf ab jetzt 2× nominieren und 2× abstimmen.`, "night");
-            setTimeout(() => toast(`😱 Verkünde: ${x.name} war die Banshee und wurde vom Dämon getötet!`), 600);
-          }
-        }
-      });
-      // Pukka-Opfer sind danach wieder gesund (ob gestorben oder geschützt)
-      kills.filter(x => x.step === "pukka").forEach(x => {
-        const y = game.seats[x.k];
-        if (!y.pukkaNight || y.pukkaNight >= game.nightNo) return;
-        delete y.pukkaNight;
-        y.marks = (y.marks || []).filter(m => m !== "poison"); y.keep = (y.keep || []).filter(m => m !== "poison");
-        hist(`💧 ${y.name} ist nach der Pukka wieder gesund`, "night");
-      });
+      const die = new Set($$("[data-kill]").filter(c => c.checked).map(c => +c.dataset.kill));
       closeModal();
-      // Fang Gu springt in einen Außenseiter
-      kills.filter(x => x.jump !== null && x.jump !== undefined).forEach(x => {
-        const t = game.seats[x.k], old = game.seats[x.jump];
-        if (!t.alive || !old) return;
-        game.fgJumped = true;
-        hist(`🦇 Der Fang Gu springt: ${t.name} (${roleName(t.role)}) ist jetzt der Fang Gu`, "night");
-        t.role = "fanggu"; delete t.align;
-        t.marks = [...new Set([...(t.marks || []), "jumped"])];
-        applyDeath(old, null);
-        game.ignoreEnd = null; game.endPopped = null;
-        toast(`🦇 ${t.name} ist jetzt der Fang Gu – wecke ihn und zeig es ihm${reachable(t) ? " (steht auf seinem Handy)" : ""}`);
-      });
-      const self = kills.find(x => x.self && !game.seats[x.k].alive && game.seats[x.k].role === "imp");
-      if (!self || !starpassDialog(game.seats[self.k])) startDay();
+      applyDawn(kills, die, false);
     });
+  }
+
+  // Morgen: Tode anwenden (die = Plätze, die sterben). auto = ohne Fenster (Auto-Spielleiter)
+  function applyDawn(kills, die, auto) {
+    kills.forEach(e => {
+      const x = game.seats[e.k], rule = deathRule(x), checked = die.has(e.k);
+      if (rule && rule.fool) { if (!checked) applyDeath(x, rule); else { x.alive = false; histDeath(x); swCheck(x); } return; }
+      if (checked && x.alive) {
+        applyDeath(x, rule && rule.zombuul ? rule : null);
+        const kk = e;
+        if (!x.alive && x.role === "banshee" && !impaired(x) && kk && kk.step && ROLE_BY_ID[kk.step] && ROLE_BY_ID[kk.step].t === "demon") {
+          x.banshee = true;
+          hist(`😱 ${x.name} war die Banshee und wurde vom Dämon getötet – verkünde es allen! Sie darf ab jetzt 2× nominieren und 2× abstimmen.`, "night");
+          setTimeout(() => toast(`😱 Verkünde: ${x.name} war die Banshee und wurde vom Dämon getötet!`), 600);
+        }
+      }
+    });
+    // Pukka-Opfer sind danach wieder gesund (ob gestorben oder geschützt)
+    kills.filter(x => x.step === "pukka").forEach(x => {
+      const y = game.seats[x.k];
+      if (!y.pukkaNight || y.pukkaNight >= game.nightNo) return;
+      delete y.pukkaNight;
+      y.marks = (y.marks || []).filter(m => m !== "poison"); y.keep = (y.keep || []).filter(m => m !== "poison");
+      hist(`💧 ${y.name} ist nach der Pukka wieder gesund`, "night");
+    });
+    // Fang Gu springt in einen Außenseiter
+    kills.filter(x => x.jump !== null && x.jump !== undefined).forEach(x => {
+      const t = game.seats[x.k], old = game.seats[x.jump];
+      if (!t.alive || !old) return;
+      game.fgJumped = true;
+      hist(`🦇 Der Fang Gu springt: ${t.name} (${roleName(t.role)}) ist jetzt der Fang Gu`, "night");
+      t.role = "fanggu"; delete t.align;
+      t.marks = [...new Set([...(t.marks || []), "jumped"])];
+      applyDeath(old, null);
+      game.ignoreEnd = null; game.endPopped = null;
+      toast(`🦇 ${t.name} ist jetzt der Fang Gu – wecke ihn und zeig es ihm${reachable(t) ? " (steht auf seinem Handy)" : ""}`);
+    });
+    const self = kills.find(x => x.self && !game.seats[x.k].alive && game.seats[x.k].role === "imp");
+    if (self && auto) { autoStarpass(game.seats[self.k]); startDay(); }
+    else if (!self || !starpassDialog(game.seats[self.k])) startDay();
   }
 
   function startDay() {

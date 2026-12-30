@@ -179,7 +179,8 @@
     return {
       nightNo: game.nightNo || 1,
       phase: game.phase || "night",
-      sleep: tableOn(),
+      sleep: tableOn() || autoNight(),
+      auto: autoPublic(),
       dawn: game.dawn || null,
       script: game.edition === "custom" && (game.script || []).length ? game.script.map(id => ROLE_BY_ID[id].hb ? id : ROLE_BY_ID[id].idx) : null,
       hb: (game.homebrew || []).filter(d => (game.script || []).includes(d.id)),
@@ -200,7 +201,7 @@
           vote: game.vote ? { by: game.vote.by, on: game.vote.on, hands: game.vote.hands || [], ...(lor("bigwig") && game.vote.wig !== undefined && game.vote.wig !== null ? { wig: game.vote.wig } : {}) } : null,
           noms: (d.noms || []).map(n => ({ by: n.by, on: n.on, c: n.virgin ? null : (n.hands || []).length })),
           exec: d.exec ? (d.exec === "none" ? "none" : d.exec.seat) : null,
-          block: b ? { on: b.on, tie: !!b.tie } : null
+          block: b ? { on: b.tie ? null : b.on, tie: !!b.tie } : null
         };
       })() : null,
       winner: w ? {
@@ -271,6 +272,7 @@
     if (i < 0) return;
     const x = game.seats[i];
     if (msg.type === "nominate") {
+      if (autoRun()) { autoNominate(i, +msg.on); return; }
       if ((!x.alive && !x.banshee) || game.vote || !game.seats[msg.on]) return;
       game.nomReq = { by: i, on: +msg.on };
       save(); refreshHostView();
@@ -284,6 +286,9 @@
   }
   function onPlayerMessage(uid, msg) {
     if (!game.online && !game.test) return;
+    // Auto-Spielleiter: Spielleiter-Meldungen bleiben stumm (das Gerät gehört einem Mitspieler)
+    if (autoOn() && !hushed) return hush(onPlayerMessage)(uid, msg);
+    if (msg.type === "ready" || msg.type === "slay") return autoMsg(uid, msg);
     if (msg.type === "action") return onPlayerAction(uid, msg);
     if (msg.type === "nominate" || msg.type === "vote") return onPhoneVote(uid, msg);
     if (msg.type === "fabled") return onFabledMsg(uid, msg);
@@ -301,6 +306,7 @@
 
   // Auffälliger Hinweis oben, bleibt bis zum Antippen (nachts übersieht man Toasts leicht).
   function notice(text) {
+    if (hushed) return;
     const n = document.createElement("div");
     n.className = "notice";
     n.innerHTML = `<span>${esc(text)}</span><small>Tippen zum Schließen</small>`;

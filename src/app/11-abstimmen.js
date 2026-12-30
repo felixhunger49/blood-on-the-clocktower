@@ -232,41 +232,6 @@
         $("#expsy").addEventListener("click", () => { closeModal(); doExecute(b, s, role, { dies: false, why: "🪓 Psychopath hat Schere-Stein-Papier gewonnen" }); });
       }
     });
-    const doExecute = (b, s, role, rule) => {
-      day.exec = { seat: b.on, name: s.name };
-      hist(`⚔️ ${s.name} wurde hingerichtet (${role.ic} ${role.de})`, "day");
-      swMsg = null;
-      applyDeath(s, rule);
-      if (game.seats[b.on].alive) day.exec.survived = true;
-      saintCheck(s);
-      canniEat(s);
-      jinxExecCheck(game.seats[b.by], s);
-      execRoleEffects(game.seats[b.by], s);
-      // Prinzessin: hat sie am 1. Tag nominiert und wurde hingerichtet -> heute Nacht kein Dämonen-Tod
-      const pr = game.seats[b.by];
-      if (pr && pr.role === "princess" && pr.alive && !impaired(pr) && game.nightNo === 1 && !game.princessUsed) {
-        game.princessUsed = true; game.princessBlock = game.nightNo + 1;
-        hist(`👸 ${pr.name} (Prinzessin) hat nominiert und hinrichten lassen – der Dämon tötet heute Nacht nicht`, "day");
-      }
-      // Jinx Kannibale + Prinzessin: Hat der Kannibale die Prinzessin nominiert und ist sie durch die Hinrichtung gestorben
-      if (pr && pr.role === "cannibal" && pr.alive && !impaired(pr) && s.role === "princess" && !s.alive) {
-        game.princessBlock = game.nightNo + 1;
-        hist(`🔗 Jinx: ${pr.name} (Kannibale) hat die Prinzessin nominiert, hingerichtet und getötet – der Dämon tötet heute Nacht nicht`, "day");
-      }
-      // Drahtzieher: Dämon hingerichtet -> noch ein Tag; danach verliert das Team des Hingerichteten
-      if (game.mastermind && !game.mmResult && game.mastermind.day < game.nightNo) {
-        game.mmResult = seatGood(s) ? "evil" : "good";
-        hist(`🎭 Drahtzieher-Tag: ${s.name} wurde hingerichtet – ${seatGood(s) ? "Gut" : "Böse"} verliert`, "day");
-      } else if (ROLE_BY_ID[s.role].t === "demon" && !s.alive && !game.seats.some(y => (y.alive || y.zfake) && ROLE_BY_ID[y.role].t === "demon")) {
-        const mm = game.seats.find(y => y.role === "mastermind" && y.alive && !impaired(y));
-        if (mm) { game.mastermind = { day: game.nightNo }; hist(`🎭 Der Dämon wurde hingerichtet, aber der Drahtzieher lebt – es wird noch ein Tag gespielt`, "day"); swMsg = "🎭 Drahtzieher! Das Spiel geht noch einen Tag weiter – verrate es nicht."; }
-      }
-      save(); renderSL();
-      if (s.role === "saint") toast(game.saintLoss ? "Der Heilige wurde hingerichtet – Böse gewinnt!" : "Der Heilige ist vergiftet/betrunken – nichts passiert");
-      else if (swMsg) toast(swMsg);
-      else if (rule && !rule.dies) toast(`${s.name} wurde hingerichtet, stirbt aber nicht (${role.de})`);
-      else toast(`${s.name} wurde hingerichtet (${role.de})`);
-    };
     $("#noexec") && $("#noexec").addEventListener("click", () => {
       day.exec = "none";
       hist("🕊️ Heute wurde niemand hingerichtet", "day");
@@ -281,6 +246,43 @@
       game.jinxWin = null;
       save(); renderSL();
     });
+  }
+
+  function doExecute(b, s, role, rule) {
+    const day = today();
+    day.exec = { seat: b.on, name: s.name };
+    hist(`⚔️ ${s.name} wurde hingerichtet (${role.ic} ${role.de})`, "day");
+    swMsg = null;
+    applyDeath(s, rule);
+    if (game.seats[b.on].alive) day.exec.survived = true;
+    saintCheck(s);
+    canniEat(s);
+    jinxExecCheck(game.seats[b.by], s);
+    execRoleEffects(game.seats[b.by], s);
+    // Prinzessin: hat sie am 1. Tag nominiert und wurde hingerichtet -> heute Nacht kein Dämonen-Tod
+    const pr = game.seats[b.by];
+    if (pr && pr.role === "princess" && pr.alive && !impaired(pr) && game.nightNo === 1 && !game.princessUsed) {
+      game.princessUsed = true; game.princessBlock = game.nightNo + 1;
+      hist(`👸 ${pr.name} (Prinzessin) hat nominiert und hinrichten lassen – der Dämon tötet heute Nacht nicht`, "day");
+    }
+    // Jinx Kannibale + Prinzessin: Hat der Kannibale die Prinzessin nominiert und ist sie durch die Hinrichtung gestorben
+    if (pr && pr.role === "cannibal" && pr.alive && !impaired(pr) && s.role === "princess" && !s.alive) {
+      game.princessBlock = game.nightNo + 1;
+      hist(`🔗 Jinx: ${pr.name} (Kannibale) hat die Prinzessin nominiert, hingerichtet und getötet – der Dämon tötet heute Nacht nicht`, "day");
+    }
+    // Drahtzieher: Dämon hingerichtet -> noch ein Tag; danach verliert das Team des Hingerichteten
+    if (game.mastermind && !game.mmResult && game.mastermind.day < game.nightNo) {
+      game.mmResult = seatGood(s) ? "evil" : "good";
+      hist(`🎭 Drahtzieher-Tag: ${s.name} wurde hingerichtet – ${seatGood(s) ? "Gut" : "Böse"} verliert`, "day");
+    } else if (ROLE_BY_ID[s.role].t === "demon" && !s.alive && !game.seats.some(y => (y.alive || y.zfake) && ROLE_BY_ID[y.role].t === "demon")) {
+      const mm = game.seats.find(y => y.role === "mastermind" && y.alive && !impaired(y));
+      if (mm) { game.mastermind = { day: game.nightNo }; hist(`🎭 Der Dämon wurde hingerichtet, aber der Drahtzieher lebt – es wird noch ein Tag gespielt`, "day"); swMsg = "🎭 Drahtzieher! Das Spiel geht noch einen Tag weiter – verrate es nicht."; }
+    }
+    save(); renderSL();
+    if (s.role === "saint") toast(game.saintLoss ? "Der Heilige wurde hingerichtet – Böse gewinnt!" : "Der Heilige ist vergiftet/betrunken – nichts passiert");
+    else if (swMsg) toast(swMsg);
+    else if (rule && !rule.dies) toast(`${s.name} wurde hingerichtet, stirbt aber nicht (${role.de})`);
+    else toast(`${s.name} wurde hingerichtet (${role.de})`);
   }
 
   // Rolle oder Gesinnung eines Spielers während des Spiels ändern (Imp-Wechsel, Scharlachrote Frau, Grubenhexe …).

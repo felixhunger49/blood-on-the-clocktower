@@ -6,12 +6,14 @@
     const ps = pubState;
     if (!ps || !ps.pv || !mine || mine.s === undefined || !(ps.seats || [])[mine.s]) return "";
     const me = ps.seats[mine.s], S = ps.seats;
+    const au = ps.auto;
+    if (au && au.ph === "talk" && !ps.vote) return "";
     if (ps.vote) {
       const up = (ps.vote.hands || []).includes(mine.s);
       const can = me.a || me.g;
       const zealot = mine.r === "zealot" && me.a && S.filter(x => x.a).length >= 5;
       return `<section class="panel pvote"><h2>🗳️ Abstimmung</h2>
-        <p><b>${esc(S[ps.vote.by].n)}</b> nominiert <b>${esc(S[ps.vote.on].n)}</b>.</p>
+        <p><b>${esc(S[ps.vote.by].n)}</b> nominiert <b>${esc(S[ps.vote.on].n)}</b>.${au && au.vu ? ` · noch <b class="autotime" data-until="${au.vu}">${autoTimeLeft(au.vu)}</b>` : ""}</p>
         <p class="small">${(ps.vote.hands || []).length} Hand/Hände oben${me.a ? "" : me.g ? " · du bist tot: das ist deine eine Geisterstimme" : " · du hast keine Stimme mehr"}</p>
         ${zealot ? `<p class="warnmsg">📢 Zelot: Du musst für jede Nominierung stimmen.</p>` : ""}
         ${can ? `<div class="row center wrap"><button class="btn big ${up ? "primary" : ""}" data-pv="1">✋ Hand heben${up ? " ✔" : ""}</button>${zealot ? "" : `<button class="btn big ${up ? "" : "primary"}" data-pv="0">✊ Hand unten${up ? "" : " ✔"}</button>`}</div>` : ""}
@@ -21,7 +23,7 @@
     return `<section class="panel pvote"><h2>🗳️ Nominieren</h2>
       <div class="row wrap"><select id="pvon">${S.map((x, k) => k === mine.s ? "" : `<option value="${k}">${esc(x.n)}${x.a ? "" : " 💀"}</option>`).join("")}</select>
       <button class="btn primary" id="pvnom">Nominieren</button></div>
-      <p class="small">Sag es laut und tippe dann hier – der Spielleiter bestätigt die Nominierung.</p></section>`;
+      <p class="small">${au ? "Sag es laut und tippe dann hier – die Abstimmung beginnt sofort." : "Sag es laut und tippe dann hier – der Spielleiter bestätigt die Nominierung."}</p></section>`;
   }
   function bindPhoneVote(mine) {
     $$("[data-pv]").forEach(b => b.addEventListener("click", async () => {
@@ -32,15 +34,16 @@
     $("#pvnom") && $("#pvnom").addEventListener("click", async () => {
       const on = +$("#pvon").value;
       const ok = await sendToHost({ type: "nominate", on });
-      toast(ok ? "📨 Nominierung gesendet – der Spielleiter bestätigt" : "Keine Verbindung – sag es am Tisch.");
+      toast(ok ? (pubState && pubState.auto ? "📨 Nominierung gesendet" : "📨 Nominierung gesendet – der Spielleiter bestätigt") : "Keine Verbindung – sag es am Tisch.");
     });
     bindFabledPhone();
+    bindAutoPhone();
   }
   function updateVoteBox() {
     const box = $("#pvbox");
     if (!box) return;
     const mine = store.get("botc.myrole", null);
-    box.innerHTML = phoneVoteHtml(mine) + fabledPhoneHtml(mine);
+    box.innerHTML = autoPhoneHtml(mine) + phoneVoteHtml(mine) + fabledPhoneHtml(mine);
     bindPhoneVote(mine);
   }
 
@@ -109,7 +112,7 @@
           <div class="row center"><button id="hide" class="btn">🙈 Wieder verdecken</button></div>
         </div>
       </section>
-      <div id="pvbox">${phoneVoteHtml(mine)}${fabledPhoneHtml(mine)}</div>
+      <div id="pvbox">${autoPhoneHtml(mine)}${phoneVoteHtml(mine)}${fabledPhoneHtml(mine)}</div>
       ${notesHtml()}
       ${(() => { const si = scriptInfo(); return si ? nightOrderHtml(si.ids, si.name) : ""; })()}
       <div class="row center"><button class="btn sm" id="bugrep">🐞 Problem melden</button></div>

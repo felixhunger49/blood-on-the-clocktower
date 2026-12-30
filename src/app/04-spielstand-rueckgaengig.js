@@ -302,7 +302,7 @@
     const ask = (game.asks || {})[i];
     if (nightOn() && ask && ask.night === game.nightNo && !ask.done) info.q = { id: ask.id, step: ask.step, sleep: !!ask.sleep, amn: seat.role === "amnesiac" && !(seat.amn && seat.amn.known) };
     const wk = (game.wakes || {})[i];
-    if (tableOn() && wk && wk.night === game.nightNo && !wk.done) info.wk = { id: wk.id, step: seat.role === "amnesiac" ? "amnesiac" : wk.step, r: wk.r, t: wk.t };
+    if ((tableOn() || autoNight()) && wk && wk.night === game.nightNo && !wk.done) info.wk = { id: wk.id, step: seat.role === "amnesiac" ? "amnesiac" : wk.step, r: wk.r, t: wk.t };
     if (seat.role === "amnesiac" && seat.amn && seat.amn.known) info.amk = seat.amn.text;
     return info;
   }
